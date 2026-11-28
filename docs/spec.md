@@ -24,7 +24,7 @@ Hard constraints set by the owner:
 
 | Area | State |
 |---|---|
-| Code for the MVP | Built, on branch `mvp-backend` |
+| Code for the MVP | Built, on branch `mvp-docs` (on GitHub) |
 | Deployment | Live on Cloudflare as Worker `chukta`, deployed manually on 2026-11-28 |
 | Database | D1 `chukta` (id `52357935-ee22-4bc9-b292-8120819a174b`), migration `0001_init.sql` applied |
 | Google sign-in | Code complete. **Off in production** until the Worker secret `GOOGLE_CLIENT_ID` is set |
@@ -229,6 +229,6 @@ Deploying changes production for real users. Run `npm run db:remote` only when t
 |---|---|
 | `main` | LICENSE only |
 | `phase-1-design-preview` | Plan, design system, screens on sample data (on GitHub) |
-| `mvp-backend` | Everything above plus the backend, live data and these docs |
+| `mvp-docs` | Everything above plus the backend, live data and these docs (on GitHub). Work continues from here |
 
-`docs/plan` and `feat/phase-1-setup` are older local branches whose commits are all contained in the two above.
+`docs/plan`, `feat/phase-1-setup` and `mvp-backend` are local-only branches whose commits are all contained in the branches above.
