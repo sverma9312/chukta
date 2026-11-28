@@ -22,7 +22,7 @@ const TABS: { to: string; key: "home" | "groups" | "activity" | "account"; icon:
 ];
 
 /**
- * Page frame used by every signed-in screen: the "Chukta Karo" header,
+ * Page frame used by every signed-in screen: the "Chukta" header,
  * the content column, and optionally the bottom tabs, the add-expense
  * button, or a sticky action bar for forms.
  */
@@ -61,7 +61,7 @@ export function Screen({
           ) : (
             <LogoMark size={32} />
           )}
-          <p className="flex-1 text-lg font-extrabold tracking-tight text-brand-900">{t("app.header")}</p>
+          <p className="flex-1 text-lg font-extrabold tracking-tight text-brand-900">{t("app.name")}</p>
           <LanguageToggle />
         </div>
       </header>

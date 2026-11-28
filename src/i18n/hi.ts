@@ -3,7 +3,6 @@ import type { Messages } from "./en";
 const hi: Messages = {
   app: {
     name: "चुकता",
-    header: "चुकता करो",
     tagline: "खर्च बाँटें। हिसाब चुकता करें। दोस्ती बनाए रखें।",
   },
   nav: {

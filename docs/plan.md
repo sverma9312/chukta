@@ -36,7 +36,7 @@ Resend's free plan allows 100 emails a day, and login codes have priority. Once 
 
 ## 3. Design approach (all original)
 
-- **Name and header:** the app is **Chukta**. Inside the app, every screen's top header reads **"Chukta Karo"** (**"चुकता करो"** in Hindi mode).
+- **Name and header:** the app is **Chukta**. Every screen's top header reads **"Chukta"** (**"चुकता"** in Hindi mode).
 - **Brand:** an original logo mark drawn by hand as clean geometric SVG: two interlocking arcs forming a tick, meaning "settled". No AI-generated images and nothing from Splitwise (their green and their leaf logo are both avoided).
 - **Palette:** deep indigo as the primary colour, with warm accents. Owed amounts are teal and debts are coral, chosen to stay distinguishable for colour-blind users and to pass WCAG AA contrast.
 - **Type:** *Plus Jakarta Sans* for Latin text and *Noto Sans Devanagari* for Hindi, both open-source and self-hosted (no calls to Google Fonts). Numbers are tabular, so amounts line up.
@@ -85,9 +85,11 @@ chukta/
 | UPI pay links | Moved to the second phase |
 | Receipt photos | Not included |
 | Email notifications | In the MVP |
-| Name | Chukta, with "Chukta Karo" as the in-app header |
+| Name | Chukta, also used as the in-app header (changed from "Chukta Karo" on review) |
 | Languages | English and Hindi |
 | Dark mode | Second phase |
+| Email limit | Notifications above the daily threshold are batched into one digest per person |
+| Phase 1 design | Approved as built |
 
 ## 8. Second phase (after MVP)
 

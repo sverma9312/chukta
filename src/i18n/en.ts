@@ -1,7 +1,6 @@
 const en = {
   app: {
     name: "Chukta",
-    header: "Chukta Karo",
     tagline: "Split expenses. Settle up. Stay friends.",
   },
   nav: {

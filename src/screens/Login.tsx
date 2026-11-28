@@ -101,7 +101,7 @@ export function Login() {
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 pb-10">
         <div className="mb-8 text-center">
           <LogoMark size={64} className="mx-auto mb-5 shadow-float rounded-2xl" />
-          <h1 className="text-3xl font-extrabold tracking-tight text-brand-900">{t("app.header")}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-brand-900">{t("app.name")}</h1>
           <p className="mt-2 text-muted">{t("app.tagline")}</p>
         </div>
 
