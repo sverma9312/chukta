@@ -2,7 +2,11 @@
 
 A free, simple app for splitting expenses with friends and groups, in English and Hindi. Live at https://chukta.nextai-apps.com.
 
-See [docs/plan.md](docs/plan.md) for the plan and what is left out of this build.
+Documentation:
+
+- [docs/spec.md](docs/spec.md): what is built, what is not, what has been verified, and the API. Start here.
+- [docs/architecture.md](docs/architecture.md): system, sign-in, data model and deploy diagrams.
+- [docs/plan.md](docs/plan.md): the original plan and product decisions.
 
 ## How it runs
 
