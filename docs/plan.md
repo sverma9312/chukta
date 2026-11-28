@@ -1,83 +1,99 @@
 # Chukta: Implementation Plan
 
-**Status:** Draft, awaiting approval. No implementation starts until the plan is approved and the open questions in section 7 are answered.
+**Status:** Approved on 2026-11-28 with the decisions in section 7. Implementation is in progress.
 
-**Chukta** (चुकता, "paid off / settled"). A free, simple app for splitting expenses with friends and groups, with debt simplification built in. It will be served at `chukta.nextai-apps.com`.
+**Chukta** (चुकता, "paid off / settled"). A free, simple web app for splitting expenses with friends and groups, with debt simplification built in. It will be served at `chukta.nextai-apps.com`, in English and Hindi.
 
 ## 1. Architecture (everything on free tiers)
 
 | Layer | Choice | Free tier | Why |
 |---|---|---|---|
-| Frontend hosting | **Cloudflare Pages** | Unlimited bandwidth and requests, 500 builds/month | The domain is already on Cloudflare, so `chukta.nextai-apps.com` takes a couple of clicks |
-| API | **Cloudflare Pages Functions** (Workers) + **Hono** | 100k requests/day | Same deploy as the frontend, no separate server, no cold starts |
-| Database | **Cloudflare D1** (SQLite) | 5 GB storage, 5M reads/day, 100k writes/day | Relational data like groups, expenses and splits fits SQL well. It never pauses (Supabase's free tier pauses after 7 idle days) |
-| Auth | **Firebase Authentication** | Google sign-in is free with unlimited users | A mature SSO SDK. The Worker checks the Firebase token and stores the user in D1 |
-| Receipt images (optional) | **Cloudflare R2** | 10 GB, no egress fees | Only if we want receipt photos |
-| CI/CD | **GitHub → Cloudflare Pages** auto-deploy | Free | Push to `main` deploys to production, and each PR gets its own preview URL |
+| Hosting + API | **Cloudflare Workers** with static assets + **Hono** | Static files are free and unlimited; 100k API requests/day | One deploy serves the React app and the API. The domain is already on Cloudflare. Unlike Pages, Workers support cron triggers, which the email digest needs |
+| Database | **Cloudflare D1** (SQLite) | 5 GB storage, 5M reads/day, 100k writes/day | Relational data like groups, expenses and splits fits SQL well. It never pauses |
+| Login | **Google Sign-In** (Google Identity Services) + **email OTP** (6-digit code) | Free | The Worker verifies Google's ID token itself and issues the session. No Firebase is needed, because Firebase has no email OTP-code option |
+| Email | **Resend** | 3,000 emails/month, **100/day** | Login codes and notifications, sent from `chukta.nextai-apps.com` (DNS records added in Cloudflare) |
+| CI/CD | **GitHub → Cloudflare Workers Builds** | Free | Push to `main` deploys to production, and each PR gets a preview URL |
 
-**Tech stack:** React and TypeScript with Vite, Tailwind CSS, TanStack Query, Drizzle ORM (for D1) and Vitest. It ships as a **PWA**, so people can install it on Android or iOS from the browser with no app store fees.
+**Tech stack:** React and TypeScript with Vite, Tailwind CSS, TanStack Query, react-i18next, Drizzle ORM (for D1) and Vitest. It's a web app installable as a **PWA**.
 
 ## 2. Features (MVP)
 
-1. **Login:** Google SSO and phone OTP (see question 1 in section 7), plus a profile with name, avatar initials and default currency.
-2. **Groups:** create a group, choose a type (Trip, Home, Couple, Other) and invite people with a share link (works well with WhatsApp). You can add **members who haven't signed up yet**, by name or phone. They take over their spot when they join.
-3. **Expenses:** amount, description, date, category and notes. Split options are **equal, exact amounts, percentages or shares**, with one or more payers. Expenses can be edited and deleted, with history kept.
-4. **Balances:** a running balance per group, plus an overall summary on the home screen showing "You owe" and "You are owed".
-5. **Simplify debts:** a per-group toggle. It works out each person's net balance, then pairs the biggest debtor with the biggest creditor. That gives at most n−1 payments (for example, 6 tangled IOUs become 2 payments). All money is stored as **integer paise/cents**, so there are no rounding errors. The algorithm will have full unit tests.
-6. **Settle up:** record a payment (cash, UPI or other). It can also open a **UPI deep link** (`upi://pay?...`) so the payer goes straight to GPay, PhonePe or Paytm, which is free for us.
-7. **Activity feed:** who added, edited or settled what.
-8. **1:1 expenses with friends,** outside any group.
+1. **Login:** Google Sign-In, or an email address plus a 6-digit code (valid for 10 minutes, rate-limited, stored hashed). Sessions use a secure HttpOnly cookie. The profile holds name, avatar initials, language and default currency.
+2. **Groups:** create a group, choose a type (Trip, Home, Couple, Other) and a default currency, and invite people with a share link (works well with WhatsApp). You can add **members who haven't signed up yet**, by name or email. They take over their spot when they join.
+3. **Expenses:** amount, currency, description, date, category and notes. Split options are **equal, exact amounts, percentages or shares**, with one or more payers. Expenses can be edited and deleted, with history kept.
+4. **Currencies:** the list includes **every ISO 4217 currency**, with names shown in English or Hindi, and **INR is the default**. Each expense uses the group's currency unless the user picks another. Balances are kept **per currency**, with no conversion.
+5. **Balances:** a running balance per group, plus an overall summary on the home screen showing "You owe" and "You are owed".
+6. **Simplify debts:** a per-group toggle. It works out each person's net balance, then pairs the biggest debtor with the biggest creditor. That gives at most n−1 payments (for example, 6 tangled IOUs become 2 payments), calculated separately for each currency. Money is stored as **integer minor units** (paise, cents; 0 decimals for JPY, 3 for KWD), so there are no rounding errors. The algorithm will have full unit tests.
+7. **Settle up:** record a payment made by cash, UPI, bank transfer or other.
+8. **Email notifications:** sent when you're added to a group, when an expense involving you is added, edited or deleted, and when a payment to or from you is recorded. They're written in your language, and each type can be turned off in Account.
+9. **Activity feed:** who added, edited or settled what.
+10. **1:1 expenses with friends,** outside any group.
+11. **English and Hindi:** the whole interface and every email are in both languages. The first visit picks a language from the browser, and you can switch any time from the login screen or Account. Amounts use Indian digit grouping (1,00,000).
 
-**Later phase:** receipt photos, CSV export, multi-currency, recurring expenses, push notifications and dark mode (dark mode could move into the MVP).
+### Email limit handling
+
+Resend's free plan allows 100 emails a day, and login codes have priority. Once notifications reach a daily threshold of about 80, further notifications are queued in D1. A daily cron then sends each person **one digest email**. The in-app activity feed always shows everything, so nothing is lost.
 
 ## 3. Design approach (all original)
 
+- **Name and header:** the app is **Chukta**. Inside the app, every screen's top header reads **"Chukta Karo"** (**"चुकता करो"** in Hindi mode).
 - **Brand:** an original logo mark drawn by hand as clean geometric SVG: two interlocking arcs forming a tick, meaning "settled". No AI-generated images and nothing from Splitwise (their green and their leaf logo are both avoided).
 - **Palette:** deep indigo as the primary colour, with warm accents. Owed amounts are teal and debts are coral, chosen to stay distinguishable for colour-blind users and to pass WCAG AA contrast.
-- **Type:** *Inter* or *Plus Jakarta Sans* (open-source) with tabular numbers, so amounts line up.
-- **Icons:** **Phosphor Icons** or **Lucide** (MIT-licensed, made by professional designers, consistent stroke style) instead of generated art.
+- **Type:** *Plus Jakarta Sans* for Latin text and *Noto Sans Devanagari* for Hindi, both open-source and self-hosted (no calls to Google Fonts). Numbers are tabular, so amounts line up.
+- **Icons:** **Phosphor Icons** (MIT-licensed, made by professional designers, consistent stroke style) instead of generated art.
 - **Empty states:** a small set of simple line illustrations in the same style.
-- **UX principles:** mobile first, adding an expense in 3 taps or fewer, large touch targets, a bottom tab bar (Home, Groups, Activity, Account) and a floating "+ Add expense" button. The key screens (home, group, add expense, settle up) are shared as static HTML/Tailwind mockups for sign-off before the rest is built.
+- **UX principles:** mobile first, adding an expense in 3 taps or fewer, large touch targets, a bottom tab bar (Home, Groups, Activity, Account) and a floating "+ Add expense" button. The key screens (login, home, group, add expense, settle up) are built with sample data first and shared for sign-off before the backend is connected.
 
 ## 4. Data model (D1)
 
-`users`, `groups`, `group_members` (supports placeholder members), `expenses`, `expense_payers`, `expense_splits`, `settlements`, `invites`, `activity_log`. Every amount is stored as an integer in minor units.
+`users`, `sessions`, `email_otps`, `groups`, `group_members` (supports placeholder members), `expenses`, `expense_payers`, `expense_splits`, `settlements`, `invites`, `activity_log`, `notification_prefs`, `email_outbox`. Every amount is an integer in minor units, stored with its currency code.
 
 ## 5. Repo structure
 
 ```
 chukta/
-├── src/            # React app (pages, components, hooks, lib/simplify.ts)
-├── functions/api/  # Hono API on Pages Functions
+├── src/            # React app (screens, components, i18n, lib/money.ts, lib/simplify.ts)
+├── worker/         # Hono API running on Cloudflare Workers
 ├── db/             # Drizzle schema + migrations
 ├── public/         # logo SVG, icons, PWA manifest
 ├── docs/           # this plan
 └── tests/
 ```
 
-## 6. Phases
+## 6. Phases (MVP)
 
-1. **Setup:** scaffold, design tokens, logo and mockups for review.
-2. **Auth:** Firebase Google and phone login, users in D1, protected API.
-3. **Core:** groups, members, invites, expenses with every split type.
-4. **Money logic:** balances, simplify debts, settle up, UPI links, plus tests.
-5. **Polish:** activity feed, PWA install, empty states, accessibility pass.
-6. **Deploy:** Cloudflare Pages, the `chukta.nextai-apps.com` custom domain, and the domain whitelisted in Firebase.
+1. **Setup:** scaffold, design tokens, logo, English/Hindi setup, and the key screens with sample data for review.
+2. **Auth:** Google Sign-In and email OTP, users and sessions in D1, protected API.
+3. **Core:** groups, members, invites, expenses with every split type and currency.
+4. **Money logic:** balances, simplify debts, settle up, plus tests.
+5. **Notifications and polish:** email notifications and digest, activity feed, PWA install, empty states, accessibility pass.
+6. **Deploy:** Cloudflare Workers, the `chukta.nextai-apps.com` custom domain, and Resend domain verification.
 
-**Needed from the owner during the build:** run `wrangler login` (Cloudflare) once, create a Firebase project, and connect this repo to Cloudflare Pages from GitHub.
+**Needed from the owner during the build:**
+- Run `wrangler login` (Cloudflare) once.
+- Create a Google Cloud OAuth client ID (free). I'll give the exact steps.
+- Create a Resend account and add its DNS records in Cloudflare.
+- Connect this repo to Cloudflare Workers Builds from GitHub.
 
-## 7. Open questions
+## 7. Decisions (2026-11-28)
 
-None of these are answered yet.
+| Question | Decision |
+|---|---|
+| Login | Google Sign-In + email OTP. Phone OTP moves to the second phase |
+| Platform | Web app (PWA) only. The Play Store app comes in the second phase |
+| Currency | Every ISO 4217 currency, INR by default |
+| UPI pay links | Moved to the second phase |
+| Receipt photos | Not included |
+| Email notifications | In the MVP |
+| Name | Chukta, with "Chukta Karo" as the in-app header |
+| Languages | English and Hindi |
+| Dark mode | Second phase |
 
-1. **Phone OTP isn't free anywhere.** Every provider (Firebase, Supabase/Twilio, and others) pays the carrier for each SMS. Firebase requires a billing account for real phone-auth use, at roughly ₹1–4 per SMS in India. Options:
-   - **(a)** Google plus **email magic link** at launch (100% free), with phone added later. *Recommended.*
-   - **(b)** Phone OTP on Firebase's Blaze plan with a hard **budget alert** (small but nonzero cost).
-   - **(c)** Google only.
-2. **Web/PWA only, or native store apps?** The Play Store costs $25 once and the App Store costs $99/year. Recommendation: PWA only for now.
-3. **Region and currency:** mainly India/INR, or multiple currencies from day one?
-4. **UPI pay links:** include them? Recommendation: yes.
-5. **Receipt photos:** in the MVP (uses R2, still free), or later?
-6. **Email notifications** ("X added an expense"): Resend's free plan covers about 3,000/month. In the MVP, or skip?
-7. **Branding:** is "Chukta" final, and are there any colour preferences or dislikes?
-8. **Dark mode:** in the MVP?
+## 8. Second phase (after MVP)
+
+- Android app on the Play Store, as a Trusted Web Activity wrapper around the PWA (one-time $25 developer fee)
+- Phone number OTP login (SMS has a per-message cost)
+- UPI pay links in Settle up (`upi://pay?...`)
+- Dark mode
+- Currency conversion between balances
+- CSV export, recurring expenses and push notifications
