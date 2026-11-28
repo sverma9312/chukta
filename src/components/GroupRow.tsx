@@ -1,0 +1,42 @@
+import { CaretRightIcon } from "@phosphor-icons/react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import type { ByCurrency } from "../lib/ledger";
+import type { Group } from "../sample/data";
+import { GroupIcon } from "./icons";
+import { Money } from "./Money";
+
+export function GroupRow({ group, mine }: { group: Group; mine: ByCurrency }) {
+  const { t } = useTranslation();
+  // Group's own currency first, then any others used in the group.
+  const lines = Object.entries(mine).sort(([a], [b]) =>
+    a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
+  );
+
+  return (
+    <Link to={`/groups/${group.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-canvas/60">
+      <GroupIcon type={group.type} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{group.name}</span>
+        <span className="block text-sm text-muted">
+          {t("common.members", { count: group.memberIds.length })}
+        </span>
+      </span>
+      <span className="text-right text-sm">
+        {lines.length === 0 ? (
+          <span className="text-muted">{t("balance.settled")}</span>
+        ) : (
+          lines.map(([cur, v]) => (
+            <span key={cur} className="block">
+              <span className={v > 0 ? "block text-xs text-owed-700" : "block text-xs text-owe-600"}>
+                {t(v > 0 ? "balance.getBack" : "balance.owe")}
+              </span>
+              <Money minor={Math.abs(v)} currency={cur} tone={v > 0 ? "owed" : "owe"} className="font-bold" />
+            </span>
+          ))
+        )}
+      </span>
+      <CaretRightIcon size={16} className="text-muted" />
+    </Link>
+  );
+}

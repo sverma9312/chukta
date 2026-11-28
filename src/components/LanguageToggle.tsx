@@ -1,0 +1,38 @@
+import { useTranslation } from "react-i18next";
+import { LANGUAGES, setLanguage } from "../i18n";
+import { cn } from "../lib/format";
+
+export function LanguageToggle({ size = "sm" }: { size?: "sm" | "lg" }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <div
+      role="group"
+      aria-label={t("lang.switchTo")}
+      className={cn(
+        "inline-flex rounded-full border border-line bg-surface p-0.5",
+        size === "lg" && "w-full",
+      )}
+    >
+      {LANGUAGES.map((l) => {
+        const active = i18n.language === l.code;
+        return (
+          <button
+            key={l.code}
+            type="button"
+            lang={l.code}
+            aria-pressed={active}
+            aria-label={l.label}
+            onClick={() => setLanguage(l.code)}
+            className={cn(
+              "rounded-full font-semibold transition-colors",
+              size === "sm" ? "min-w-10 px-2.5 py-1 text-xs" : "flex-1 px-4 py-2.5 text-sm",
+              active ? "bg-brand-800 text-white" : "text-muted hover:text-ink",
+            )}
+          >
+            {size === "sm" ? l.short : l.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
