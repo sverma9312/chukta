@@ -1,6 +1,6 @@
 # Chukta: Implementation Plan
 
-**Status:** Approved on 2026-11-28 with the decisions in section 7. Implementation is in progress.
+**Status:** The MVP is built and deployed at `chukta.nextai-apps.com` (2026-11-28). Sign-in stays off until a Google client ID is set, and email codes and notifications stay off until a Resend key is set; the README has the steps. Section 9 lists what this build leaves out.
 
 **Chukta** (चुकता, "paid off / settled"). A free, simple web app for splitting expenses with friends and groups, with debt simplification built in. It will be served at `chukta.nextai-apps.com`, in English and Hindi.
 
@@ -14,7 +14,7 @@
 | Email | **Resend** | 3,000 emails/month, **100/day** | Login codes and notifications, sent from `chukta.nextai-apps.com` (DNS records added in Cloudflare) |
 | CI/CD | **GitHub → Cloudflare Workers Builds** | Free | Push to `main` deploys to production, and each PR gets a preview URL |
 
-**Tech stack:** React and TypeScript with Vite, Tailwind CSS, TanStack Query, react-i18next, Drizzle ORM (for D1) and Vitest. It's a web app installable as a **PWA**.
+**Tech stack:** React and TypeScript with Vite, Tailwind CSS, TanStack Query, react-i18next, D1 with hand-written SQL migrations, and Vitest. It's a web app installable as a **PWA**.
 
 ## 2. Features (MVP)
 
@@ -46,7 +46,7 @@ Resend's free plan allows 100 emails a day, and login codes have priority. Once 
 
 ## 4. Data model (D1)
 
-`users`, `sessions`, `email_otps`, `groups`, `group_members` (supports placeholder members), `expenses`, `expense_payers`, `expense_splits`, `settlements`, `invites`, `activity_log`, `notification_prefs`, `email_outbox`. Every amount is an integer in minor units, stored with its currency code.
+`users` (including notification preferences), `sessions`, `email_otps`, `groups` (including the invite token), `group_members` (supports placeholder members), `expenses`, `expense_shares` (what each member paid and owes), `settlements`, `activity`, `email_outbox`, `email_daily`. Every amount is an integer in minor units, stored with its currency code.
 
 ## 5. Repo structure
 
@@ -54,7 +54,9 @@ Resend's free plan allows 100 emails a day, and login codes have priority. Once 
 chukta/
 ├── src/            # React app (screens, components, i18n, lib/money.ts, lib/simplify.ts)
 ├── worker/         # Hono API running on Cloudflare Workers
-├── db/             # Drizzle schema + migrations
+├── shared/         # Code used by both: types, money, splitting, debt simplification
+├── migrations/     # D1 schema (SQL)
+├── scripts/        # End-to-end API check
 ├── public/         # logo SVG, icons, PWA manifest
 ├── docs/           # this plan
 └── tests/
@@ -99,3 +101,11 @@ chukta/
 - Dark mode
 - Currency conversion between balances
 - CSV export, recurring expenses and push notifications
+
+## 9. Not in this build yet
+
+- **Several payers on one expense.** The database and API support it; the form lets you pick one payer.
+- **1:1 expenses outside a group.** Use a two-person group for now.
+- **Leaving a group, renaming a group, and removing someone who has joined.** Only seats nobody has claimed, with no expenses or payments, can be removed.
+- **Offline use.** The app installs to the home screen but needs a connection.
+- **Per-device rate limits on login codes.** Codes are limited per email address (one every 30 seconds, five tries each), not per device.

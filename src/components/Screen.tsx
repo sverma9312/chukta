@@ -79,7 +79,7 @@ export function Screen({
         >
           <div className="mx-auto flex max-w-md justify-end px-4">
             <Link
-              to={addExpenseFor === true ? "/expense/new" : `/expense/new?group=${addExpenseFor}`}
+              to={addExpenseFor === true ? "/expense/new" : `/groups/${addExpenseFor}/expenses/new`}
               className="pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-brand-800 pl-5 pr-6 font-bold text-white shadow-float transition-transform hover:bg-brand-700 active:scale-[0.97]"
             >
               <PlusIcon size={20} weight="bold" />
@@ -145,7 +145,7 @@ export function PrimaryButton({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand-800 px-5 font-bold text-white transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-brand-200 disabled:text-white"
+      className="inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand-800 px-5 py-2 text-center font-bold text-white transition hover:bg-brand-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-brand-200 disabled:text-white"
     >
       {children}
     </button>

@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development.
+APP_URL=http://localhost:5173
+# Local only: skip real email and return the login code to the browser.
+DEV_LOGIN=1
+# GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+# RESEND_API_KEY=re_xxxx

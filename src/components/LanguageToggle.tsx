@@ -1,9 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { cn } from "../lib/format";
+import { useMe, useUpdateMe } from "../lib/queries";
 
 export function LanguageToggle({ size = "sm" }: { size?: "sm" | "lg" }) {
   const { t, i18n } = useTranslation();
+  const me = useMe().data;
+  const updateMe = useUpdateMe();
   return (
     <div
       role="group"
@@ -22,7 +25,11 @@ export function LanguageToggle({ size = "sm" }: { size?: "sm" | "lg" }) {
             lang={l.code}
             aria-pressed={active}
             aria-label={l.label}
-            onClick={() => setLanguage(l.code)}
+            onClick={() => {
+              setLanguage(l.code);
+              // Remember the choice on the account too, so emails use it.
+              if (me && me.lang !== l.code) updateMe.mutate({ lang: l.code });
+            }}
             className={cn(
               "rounded-full font-semibold transition-colors",
               size === "sm" ? "min-w-10 px-2.5 py-1 text-xs" : "flex-1 px-4 py-2.5 text-sm",

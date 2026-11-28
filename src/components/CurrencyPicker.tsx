@@ -14,10 +14,13 @@ export function CurrencyPicker({
   value,
   onChange,
   variant = "chip",
+  label,
 }: {
   value: string;
   onChange: (code: string) => void;
   variant?: "chip" | "row";
+  /** Text shown on the left of the "row" variant. */
+  label?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -81,7 +84,7 @@ export function CurrencyPicker({
           </>
         ) : (
           <>
-            <span className="font-semibold">{t("account.currency")}</span>
+            <span className="font-semibold">{label}</span>
             <span className="flex items-center gap-1.5 text-muted">
               {value} · {currencyName(value, lang)}
               <CaretDownIcon size={14} weight="bold" />
@@ -113,7 +116,7 @@ export function CurrencyPicker({
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              aria-label="Close"
+              aria-label={t("common.close")}
               className="inline-flex size-11 items-center justify-center rounded-full text-muted hover:bg-line/60"
             >
               <XIcon size={20} weight="bold" />

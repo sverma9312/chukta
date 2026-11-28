@@ -1,25 +1,81 @@
 import { ArrowLeftIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import type { User } from "../../shared/types";
 import { inputClass } from "../components/controls";
+import { ErrorNote, Loading } from "../components/feedback";
 import { LanguageToggle } from "../components/LanguageToggle";
 import { LogoMark } from "../components/Logo";
 import { PrimaryButton } from "../components/Screen";
+import { api } from "../lib/api";
+import { signedIn, useConfig, useMe } from "../lib/queries";
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
-/** Google's standard "G" mark, as required by its sign-in branding guidelines. */
-function GoogleG() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
+// The parts of Google Identity Services this screen uses.
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize(options: { client_id: string; callback: (response: { credential: string }) => void }): void;
+          renderButton(parent: HTMLElement, options: Record<string, string | number>): void;
+        };
+      };
+    };
+  }
+}
+
+let googleScript: Promise<void> | null = null;
+function loadGoogleScript(): Promise<void> {
+  googleScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      googleScript = null;
+      reject(new Error("Google sign-in script failed to load"));
+    };
+    document.head.append(script);
+  });
+  return googleScript;
+}
+
+/** Google's own sign-in button; it hands back an ID token that the server verifies. */
+function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (credential: string) => void }) {
+  const { i18n } = useTranslation();
+  const holder = useRef<HTMLDivElement>(null);
+  const callback = useRef(onCredential);
+  callback.current = onCredential;
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadGoogleScript().then(() => {
+      const el = holder.current;
+      if (cancelled || !el || !window.google) return;
+      window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => callback.current(r.credential) });
+      el.replaceChildren();
+      window.google.accounts.id.renderButton(el, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        logo_alignment: "center",
+        width: Math.min(el.offsetWidth, 400),
+        locale: i18n.language,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, i18n.language]);
+
+  return <div ref={holder} className="flex min-h-11 justify-center" />;
 }
 
 function CodeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -66,13 +122,21 @@ function CodeInput({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
+/** Where to go after signing in: only paths inside this app. */
+function safeNext(next: string | null): string {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
 export function Login() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const [params] = useSearchParams();
+  const me = useMe();
+  const config = useConfig();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
+  const [devCode, setDevCode] = useState(false);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -80,17 +144,33 @@ export function Login() {
     return () => clearTimeout(id);
   }, [wait]);
 
-  // Phase 1 preview: no backend yet, so both paths go straight in.
-  const sendCode = (e: FormEvent) => {
+  const lang = i18n.language;
+  const google = useMutation({
+    mutationFn: (credential: string) => api<User>("POST", "/auth/google", { credential, lang }),
+    onSuccess: signedIn,
+  });
+  const start = useMutation({
+    mutationFn: () => api<{ devCode?: string }>("POST", "/auth/email/start", { email, lang }),
+    onSuccess: (res) => {
+      setStep("code");
+      setCode(res.devCode ?? "");
+      setDevCode(res.devCode !== undefined);
+      setWait(RESEND_SECONDS);
+    },
+  });
+  const verify = useMutation({
+    mutationFn: () => api<User>("POST", "/auth/email/verify", { email, code, lang }),
+    onSuccess: signedIn,
+  });
+
+  if (me.data) return <Navigate to={safeNext(params.get("next"))} replace />;
+
+  const submit = (run: () => void) => (e: FormEvent) => {
     e.preventDefault();
-    setStep("code");
-    setCode("");
-    setWait(RESEND_SECONDS);
+    run();
   };
-  const verify = (e: FormEvent) => {
-    e.preventDefault();
-    navigate("/");
-  };
+  const clientId = config.data?.googleClientId;
+  const emailLogin = config.data?.emailLogin;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -100,66 +180,75 @@ export function Login() {
 
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 pb-10">
         <div className="mb-8 text-center">
-          <LogoMark size={64} className="mx-auto mb-5 shadow-float rounded-2xl" />
+          <LogoMark size={64} className="mx-auto mb-5 rounded-2xl shadow-float" />
           <h1 className="text-3xl font-extrabold tracking-tight text-brand-900">{t("app.name")}</h1>
           <p className="mt-2 text-muted">{t("app.tagline")}</p>
         </div>
 
         <div className="rounded-card border border-line bg-surface p-5 shadow-card">
-          {step === "email" ? (
-            <>
-              <button
-                type="button"
-                onClick={() => navigate("/")}
-                className="flex h-13 w-full items-center justify-center gap-3 rounded-2xl border border-line bg-surface font-semibold text-ink transition hover:bg-canvas"
-              >
-                <GoogleG />
-                {t("login.google")}
-              </button>
+          {config.isPending || me.isPending ? (
+            <Loading className="py-8" />
+          ) : step === "email" ? (
+            <div className="space-y-5">
+              {clientId && (
+                <div className="space-y-3">
+                  <GoogleButton clientId={clientId} onCredential={(c) => google.mutate(c)} />
+                  <ErrorNote error={google.error} />
+                </div>
+              )}
 
-              <div className="my-5 flex items-center gap-3 text-sm text-muted">
-                <span className="h-px flex-1 bg-line" />
-                {t("login.or")}
-                <span className="h-px flex-1 bg-line" />
-              </div>
+              {clientId && emailLogin && (
+                <div className="flex items-center gap-3 text-sm text-muted">
+                  <span className="h-px flex-1 bg-line" />
+                  {t("login.or")}
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+              )}
 
-              <form onSubmit={sendCode} className="space-y-3">
-                <label htmlFor="email" className="block px-1 text-sm font-semibold text-muted">
-                  {t("login.emailLabel")}
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t("login.emailPlaceholder")}
-                  className={inputClass}
-                />
-                <PrimaryButton type="submit">
-                  <EnvelopeSimpleIcon size={20} weight="bold" />
-                  {t("login.sendCode")}
-                </PrimaryButton>
-              </form>
-            </>
+              {emailLogin && (
+                <form onSubmit={submit(() => start.mutate())} className="space-y-3">
+                  <label htmlFor="email" className="block px-1 text-sm font-semibold text-muted">
+                    {t("login.emailLabel")}
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={t("login.emailPlaceholder")}
+                    className={inputClass}
+                  />
+                  <ErrorNote error={start.error} />
+                  <PrimaryButton type="submit" disabled={start.isPending}>
+                    <EnvelopeSimpleIcon size={20} weight="bold" />
+                    {t("login.sendCode")}
+                  </PrimaryButton>
+                </form>
+              )}
+
+              {!clientId && !emailLogin && <p className="py-4 text-center text-muted">{t("login.unavailable")}</p>}
+            </div>
           ) : (
-            <form onSubmit={verify}>
+            <form onSubmit={submit(() => verify.mutate())}>
               <button
                 type="button"
-                onClick={() => setStep("email")}
+                onClick={() => {
+                  setStep("email");
+                  verify.reset();
+                }}
                 className="-ml-1 mb-3 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50"
               >
                 <ArrowLeftIcon size={16} weight="bold" />
                 {t("login.changeEmail")}
               </button>
               <h2 className="text-xl font-bold">{t("login.codeTitle")}</h2>
-              <p className="mb-5 mt-1 text-sm text-muted">
-                {t("login.codeSent", { email })}
-              </p>
+              <p className="mb-5 mt-1 text-sm text-muted">{devCode ? t("login.devCode") : t("login.codeSent", { email })}</p>
               <CodeInput value={code} onChange={setCode} />
-              <div className="mt-5">
-                <PrimaryButton type="submit" disabled={code.length !== CODE_LENGTH}>
+              <div className="mt-5 space-y-3">
+                <ErrorNote error={verify.error ?? start.error} />
+                <PrimaryButton type="submit" disabled={code.length !== CODE_LENGTH || verify.isPending}>
                   {t("login.verify")}
                 </PrimaryButton>
               </div>
@@ -169,7 +258,11 @@ export function Login() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setWait(RESEND_SECONDS)}
+                    disabled={start.isPending}
+                    onClick={() => {
+                      verify.reset();
+                      start.mutate();
+                    }}
                     className="font-semibold text-brand-700 hover:underline"
                   >
                     {t("login.resend")}
@@ -180,7 +273,7 @@ export function Login() {
           )}
         </div>
 
-        <p className="mt-6 text-center text-xs text-muted">{t("login.terms")}</p>
+        <p className="mt-6 text-center text-xs text-muted">{t("account.free")}</p>
       </main>
     </div>
   );

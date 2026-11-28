@@ -11,14 +11,19 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
-import { formatMoney, minorDigits, parseAmount } from "../../shared/money";
+import { useNavigate, useSearchParams } from "react-router";
+import { isCurrency } from "../../shared/currencies";
+import { formatMoney, parseAmount } from "../../shared/money";
+import type { GroupDetail, PaymentMethod } from "../../shared/types";
 import { Avatar } from "../components/Avatar";
 import { Field, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
+import { ErrorNote } from "../components/feedback";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
-import { cn, firstName } from "../lib/format";
-import { ME, groups, people, type PaymentMethod } from "../sample/data";
+import { cn, todayIso } from "../lib/format";
+import { useAddSettlement } from "../lib/queries";
+import { amountToText } from "./AddExpense";
+import { GroupLoader } from "./GroupDetail";
 
 const METHODS: { value: PaymentMethod; icon: Icon }[] = [
   { value: "cash", icon: MoneyIcon },
@@ -27,21 +32,31 @@ const METHODS: { value: PaymentMethod; icon: Icon }[] = [
   { value: "other", icon: DotsThreeIcon },
 ];
 
-function PersonSelect({ value, onChange, members, label }: { value: string; onChange: (v: string) => void; members: string[]; label: string }) {
+function PersonSelect({
+  group,
+  value,
+  onChange,
+  label,
+}: {
+  group: GroupDetail;
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+}) {
   const { t } = useTranslation();
-  const name = (id: string) => (id === ME ? t("common.you") : people[id]!.name);
+  const current = group.members.find((m) => m.id === value);
   return (
     <label className="flex items-center gap-3">
-      <Avatar id={value} name={people[value]!.name} size="lg" />
+      <Avatar id={value} name={current?.name ?? "?"} size="lg" />
       <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="min-w-0 flex-1 appearance-none rounded-xl bg-transparent py-2 text-lg font-bold text-ink focus:outline-none"
       >
-        {members.map((m) => (
-          <option key={m} value={m}>
-            {name(m)}
+        {group.members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.id === group.myMemberId ? t("common.you") : m.name}
           </option>
         ))}
       </select>
@@ -49,45 +64,57 @@ function PersonSelect({ value, onChange, members, label }: { value: string; onCh
   );
 }
 
-export function SettleUp() {
-  const { id } = useParams();
+function SettleForm({ group }: { group: GroupDetail }) {
   const [params] = useSearchParams();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const group = groups.find((g) => g.id === id);
+  const add = useAddSettlement(group.id);
+  const backTo = `/groups/${group.id}`;
 
-  const members = group?.memberIds ?? [];
-  const [from, setFrom] = useState(params.get("from") ?? ME);
-  const [to, setTo] = useState(params.get("to") ?? members.find((m) => m !== ME) ?? ME);
-  const [currency, setCurrency] = useState(params.get("currency") ?? group?.currency ?? "INR");
-  const suggested = Number(params.get("amount") ?? 0);
+  // The link from the Balances tab pre-fills who pays whom and how much.
+  const memberParam = (key: string) => group.members.find((m) => m.id === params.get(key))?.id;
+  const paramCurrency = params.get("currency") ?? "";
+  const suggested = Number(params.get("amount"));
+
+  const [from, setFrom] = useState(memberParam("from") ?? group.myMemberId);
+  const [to, setTo] = useState(
+    () => memberParam("to") ?? group.members.find((m) => m.id !== group.myMemberId)?.id ?? group.myMemberId,
+  );
+  const [currency, setCurrency] = useState(isCurrency(paramCurrency) ? paramCurrency : group.currency);
   const [amountText, setAmountText] = useState(() =>
-    suggested > 0 ? (suggested / 10 ** minorDigits(currency)).toFixed(minorDigits(currency)).replace(/\.0+$/, "") : "",
+    Number.isSafeInteger(suggested) && suggested > 0 ? amountToText(suggested, currency) : "",
   );
   const [method, setMethod] = useState<PaymentMethod>("upi");
   const [note, setNote] = useState("");
 
-  if (!group || !members.includes(from) || !members.includes(to)) return <Navigate to="/groups" replace />;
-
   const amount = parseAmount(amountText, currency);
-  const valid = amount !== null && from !== to;
+  const valid = amount !== null && from !== to && !add.isPending;
+
+  const submit = () =>
+    add.mutate(
+      { currency, from, to, amount: amount!, date: todayIso(), method, note: note.trim() || null },
+      { onSuccess: () => navigate(backTo, { replace: true }) },
+    );
 
   return (
     <Screen
-      back={`/groups/${group.id}`}
+      back={backTo}
       action={
-        <PrimaryButton disabled={!valid} onClick={() => navigate(-1)}>
-          <CheckIcon size={20} weight="bold" />
-          {t("settle.record")}
-          {amount !== null && <span className="num">· {formatMoney(amount, currency, i18n.language)}</span>}
-        </PrimaryButton>
+        <div className="space-y-2">
+          <ErrorNote error={add.error} />
+          <PrimaryButton disabled={!valid} onClick={submit}>
+            <CheckIcon size={20} weight="bold" />
+            {t("settle.record")}
+            {amount !== null && <span className="num">· {formatMoney(amount, currency, i18n.language)}</span>}
+          </PrimaryButton>
+        </div>
       }
     >
       <h1 className="mb-1 px-1 text-2xl font-extrabold tracking-tight">{t("settle.title")}</h1>
       <p className="mb-4 px-1 text-sm text-muted">{group.name}</p>
 
       <Card className="relative p-4">
-        <PersonSelect value={from} onChange={setFrom} members={members} label={firstName(people[from]!.name)} />
+        <PersonSelect group={group} value={from} onChange={setFrom} label={t("settle.payer")} />
         <div className="my-2 flex items-center gap-3 pl-4">
           <ArrowDownIcon size={22} weight="bold" className="text-saffron-400" />
           <span className="h-px flex-1 bg-line" />
@@ -97,13 +124,13 @@ export function SettleUp() {
               setFrom(to);
               setTo(from);
             }}
-            aria-label="Swap"
+            aria-label={t("settle.swap")}
             className="inline-flex size-10 items-center justify-center rounded-full border border-line bg-surface text-brand-800 hover:border-brand-300"
           >
             <ArrowsDownUpIcon size={18} weight="bold" />
           </button>
         </div>
-        <PersonSelect value={to} onChange={setTo} members={members} label={firstName(people[to]!.name)} />
+        <PersonSelect group={group} value={to} onChange={setTo} label={t("settle.receiver")} />
       </Card>
 
       <Card className="mt-4 p-4">
@@ -146,7 +173,7 @@ export function SettleUp() {
 
       <div className="mt-6">
         <Field label={t("settle.note")} htmlFor="note">
-          <input id="note" value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
+          <input id="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
         </Field>
       </div>
 
@@ -156,4 +183,8 @@ export function SettleUp() {
       </p>
     </Screen>
   );
+}
+
+export function SettleUp() {
+  return <GroupLoader back="/groups">{(group) => <SettleForm key={group.id} group={group} />}</GroupLoader>;
 }

@@ -1,26 +1,28 @@
-import { CheckIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { formatMoney, minorDigits, parseAmount } from "../../shared/money";
 import { exactSplitIsValid, splitByPercent, splitByWeights, splitEqual } from "../../shared/split";
+import { CATEGORIES, type Category, type Expense, type GroupDetail, type SplitMode } from "../../shared/types";
 import { Avatar } from "../components/Avatar";
 import { Chip, Field, Segmented, inputBase, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
+import { ErrorNote, Loading } from "../components/feedback";
 import { CATEGORY_ICONS } from "../components/icons";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
-import { cn, firstName } from "../lib/format";
-import { ME, groups, people, type Category } from "../sample/data";
-
-type Mode = "equal" | "exact" | "percent" | "shares";
-
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+import { cn, todayIso } from "../lib/format";
+import { useDeleteExpense, useGroups, useSaveExpense } from "../lib/queries";
+import { GroupLoader, useMemberName } from "./GroupDetail";
 
 interface Status {
-  key: "expense.perPerson" | "expense.remaining" | "expense.over" | "expense.percentLeft" | "expense.percentOver" | "expense.sharesTotal";
+  key:
+    | "expense.perPerson"
+    | "expense.remaining"
+    | "expense.over"
+    | "expense.percentLeft"
+    | "expense.percentOver"
+    | "expense.sharesTotal";
   amount?: number;
   count?: number;
   value?: number;
@@ -28,7 +30,7 @@ interface Status {
 
 /** Work out each member's share and whether the split is complete. */
 function computeSplit(
-  mode: Mode,
+  mode: SplitMode,
   total: number,
   members: string[],
   included: Set<string>,
@@ -47,8 +49,7 @@ function computeSplit(
   if (mode === "exact") {
     const values = members.map((m) => (exact[m] ? (parseAmount(exact[m], currency) ?? 0) : 0));
     members.forEach((m, i) => (amounts[m] = values[i]!));
-    const sum = values.reduce((a, b) => a + b, 0);
-    const diff = total - sum;
+    const diff = total - values.reduce((a, b) => a + b, 0);
     return {
       amounts,
       status: diff >= 0 ? { key: "expense.remaining", amount: diff } : { key: "expense.over", amount: -diff },
@@ -73,43 +74,57 @@ function computeSplit(
   return { amounts, status: { key: "expense.sharesTotal", count }, valid: count > 0 && total > 0 };
 }
 
-export function AddExpense() {
+/** Minor units as the plain decimal text a person would type, e.g. 125050 → "1250.5". */
+export function amountToText(minor: number, currency: string): string {
+  const digits = minorDigits(currency);
+  const text = (minor / 10 ** digits).toFixed(digits);
+  return digits > 0 ? text.replace(/\.?0+$/, "") : text;
+}
+
+function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const initial = groups.find((g) => g.id === params.get("group")) ?? groups[0]!;
+  const groups = useGroups();
+  const save = useSaveExpense(group.id, expense?.id);
+  const remove = useDeleteExpense(group.id);
+  const name = useMemberName(group);
+  const members = group.members.map((m) => m.id);
+  const backTo = `/groups/${group.id}`;
 
-  const [groupId, setGroupId] = useState(initial.id);
-  const group = groups.find((g) => g.id === groupId)!;
-  const members = group.memberIds;
-
-  const [currency, setCurrency] = useState(initial.currency);
-  const [amountText, setAmountText] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<Category>("general");
-  const [date, setDate] = useState(todayIso());
-  const [payer, setPayer] = useState(ME);
-  const [mode, setMode] = useState<Mode>("equal");
-  const [included, setIncluded] = useState(() => new Set(members));
-  const [exact, setExact] = useState<Record<string, string>>({});
-  const [percent, setPercent] = useState<Record<string, string>>({});
-  const [shares, setShares] = useState<Record<string, number>>(() => Object.fromEntries(members.map((m) => [m, 1])));
-
-  const changeGroup = (id: string) => {
-    const g = groups.find((x) => x.id === id)!;
-    setGroupId(id);
-    setCurrency(g.currency);
-    setPayer(ME);
-    setIncluded(new Set(g.memberIds));
-    setExact({});
-    setPercent({});
-    setShares(Object.fromEntries(g.memberIds.map((m) => [m, 1])));
-  };
+  // Reopen in the mode it was saved in. Percent and shares need what was typed
+  // back then; without it, fall back to the resulting amounts.
+  const savedInputs = expense?.splitInputs ?? null;
+  const initialMode: SplitMode = !expense
+    ? "equal"
+    : (expense.splitMode === "percent" || expense.splitMode === "shares") && !savedInputs
+      ? "exact"
+      : expense.splitMode;
+  const [currency, setCurrency] = useState(expense?.currency ?? group.currency);
+  const [amountText, setAmountText] = useState(expense ? amountToText(expense.amount, expense.currency) : "");
+  const [description, setDescription] = useState(expense?.description ?? "");
+  const [category, setCategory] = useState<Category>(expense?.category ?? "general");
+  const [date, setDate] = useState(expense?.date ?? todayIso());
+  const [payer, setPayer] = useState(expense?.shares.find((s) => s.paid > 0)?.memberId ?? group.myMemberId);
+  const [mode, setMode] = useState<SplitMode>(initialMode);
+  const [included, setIncluded] = useState(
+    () => new Set(expense && initialMode === "equal" ? expense.shares.filter((s) => s.owed > 0).map((s) => s.memberId) : members),
+  );
+  const [exact, setExact] = useState<Record<string, string>>(() =>
+    expense && initialMode === "exact"
+      ? Object.fromEntries(expense.shares.filter((s) => s.owed > 0).map((s) => [s.memberId, amountToText(s.owed, expense.currency)]))
+      : {},
+  );
+  const [percent, setPercent] = useState<Record<string, string>>(() =>
+    initialMode === "percent" ? Object.fromEntries(Object.entries(savedInputs ?? {}).map(([m, v]) => [m, String(v)])) : {},
+  );
+  const [shares, setShares] = useState<Record<string, number>>(() =>
+    Object.fromEntries(members.map((m) => [m, initialMode === "shares" ? (savedInputs?.[m] ?? 0) : 1])),
+  );
 
   const total = parseAmount(amountText, currency) ?? 0;
   const split = computeSplit(mode, total, members, included, exact, percent, shares, currency);
-  const canSave = total > 0 && description.trim() !== "" && split.valid;
+  const canSave = total > 0 && description.trim() !== "" && split.valid && !save.isPending;
 
   const fmt = (minor: number) => formatMoney(Math.round(minor), currency, lang);
   const st = split.status;
@@ -118,20 +133,59 @@ export function AddExpense() {
     : "";
   // Amount and percent splits must add up exactly before saving.
   const statusBad = (mode === "exact" || mode === "percent") && total > 0 && !split.valid;
-  const name = (id: string) => (id === ME ? t("common.you") : firstName(people[id]!.name));
   const decimals = minorDigits(currency);
+
+  const submit = () =>
+    save.mutate(
+      {
+        description: description.trim(),
+        category,
+        currency,
+        amount: total,
+        date,
+        splitMode: mode,
+        splitInputs:
+          mode === "percent"
+            ? Object.fromEntries(members.map((m) => [m, Number(percent[m] || 0)]))
+            : mode === "shares"
+              ? Object.fromEntries(members.map((m) => [m, shares[m] ?? 0]))
+              : null,
+        shares: members.map((m) => ({ memberId: m, paid: m === payer ? total : 0, owed: split.amounts[m] ?? 0 })),
+      },
+      { onSuccess: () => navigate(backTo, { replace: true }) },
+    );
 
   return (
     <Screen
-      back={`/groups/${groupId}`}
+      back={backTo}
       action={
-        <PrimaryButton disabled={!canSave} onClick={() => navigate(-1)}>
-          <CheckIcon size={20} weight="bold" />
-          {t("expense.save")}
-        </PrimaryButton>
+        <div className="space-y-2">
+          <ErrorNote error={save.error ?? remove.error} />
+          <PrimaryButton disabled={!canSave} onClick={submit}>
+            <CheckIcon size={20} weight="bold" />
+            {t("expense.save")}
+          </PrimaryButton>
+        </div>
       }
     >
-      <h1 className="mb-4 px-1 text-2xl font-extrabold tracking-tight">{t("expense.title")}</h1>
+      <div className="mb-4 flex items-center justify-between px-1">
+        <h1 className="text-2xl font-extrabold tracking-tight">{t(expense ? "expense.editTitle" : "expense.title")}</h1>
+        {expense && (
+          <button
+            type="button"
+            aria-label={t("expense.delete")}
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(t("expense.deleteConfirm", { what: expense.description }))) {
+                remove.mutate(expense.id, { onSuccess: () => navigate(backTo, { replace: true }) });
+              }
+            }}
+            className="inline-flex size-10 items-center justify-center rounded-full text-owe-600 hover:bg-owe-50"
+          >
+            <TrashIcon size={20} weight="bold" />
+          </button>
+        )}
+      </div>
 
       <Card className="p-4">
         <div className="flex items-center justify-between">
@@ -144,6 +198,7 @@ export function AddExpense() {
           id="amount"
           inputMode={decimals > 0 ? "decimal" : "numeric"}
           autoComplete="off"
+          autoFocus={!expense}
           placeholder="0"
           value={amountText}
           onChange={(e) => setAmountText(e.target.value.replace(/[^\d.,]/g, ""))}
@@ -156,6 +211,7 @@ export function AddExpense() {
           </label>
           <input
             id="description"
+            maxLength={120}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t("expense.descriptionPlaceholder")}
@@ -165,7 +221,7 @@ export function AddExpense() {
 
         <p className="mb-2 mt-4 px-1 text-sm font-semibold text-muted">{t("expense.category")}</p>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          {(Object.keys(CATEGORY_ICONS) as Category[]).map((c) => {
+          {CATEGORIES.map((c) => {
             const Glyph = CATEGORY_ICONS[c];
             const selected = c === category;
             return (
@@ -188,8 +244,15 @@ export function AddExpense() {
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <Field label={t("expense.group")} htmlFor="group">
-            <select id="group" value={groupId} onChange={(e) => changeGroup(e.target.value)} className={inputClass}>
-              {groups.map((g) => (
+            <select
+              id="group"
+              value={group.id}
+              // Moving an existing expense between groups isn't supported.
+              disabled={Boolean(expense)}
+              onChange={(e) => navigate(`/groups/${e.target.value}/expenses/new`, { replace: true })}
+              className={cn(inputClass, "disabled:text-muted")}
+            >
+              {(groups.data ?? [group]).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
@@ -197,17 +260,17 @@ export function AddExpense() {
             </select>
           </Field>
           <Field label={t("expense.date")} htmlFor="date">
-            <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+            <input id="date" type="date" required value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={inputClass} />
           </Field>
         </div>
       </Card>
 
       <h2 className="mb-2 mt-6 px-1 font-bold">{t("expense.paidBy")}</h2>
       <div className="flex flex-wrap gap-2">
-        {members.map((m) => (
-          <Chip key={m} selected={payer === m} onClick={() => setPayer(m)}>
-            <Avatar id={m} name={people[m]!.name} size="sm" />
-            {name(m)}
+        {group.members.map((m) => (
+          <Chip key={m.id} selected={payer === m.id} onClick={() => setPayer(m.id)}>
+            <Avatar id={m.id} name={m.name} size="sm" />
+            {name(m.id)}
           </Chip>
         ))}
       </div>
@@ -225,11 +288,11 @@ export function AddExpense() {
 
       <Card className="mt-3 overflow-hidden">
         <ul className="divide-y divide-line">
-          {members.map((m) => {
+          {group.members.map(({ id: m, name: fullName }) => {
             const share = split.amounts[m];
             return (
               <li key={m} className="flex items-center gap-3 px-4 py-3">
-                <Avatar id={m} name={people[m]!.name} />
+                <Avatar id={m} name={fullName} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{name(m)}</span>
                   {mode !== "exact" && (
@@ -278,7 +341,7 @@ export function AddExpense() {
                   <span className="flex items-center gap-1">
                     <button
                       type="button"
-                      aria-label="−"
+                      aria-label={t("expense.fewer")}
                       onClick={() => setShares({ ...shares, [m]: Math.max(0, (shares[m] ?? 0) - 1) })}
                       className="inline-flex size-9 items-center justify-center rounded-full border border-line hover:bg-canvas"
                     >
@@ -289,7 +352,7 @@ export function AddExpense() {
                     </span>
                     <button
                       type="button"
-                      aria-label="+"
+                      aria-label={t("expense.more")}
                       onClick={() => setShares({ ...shares, [m]: (shares[m] ?? 0) + 1 })}
                       className="inline-flex size-9 items-center justify-center rounded-full border border-line hover:bg-canvas"
                     >
@@ -315,4 +378,27 @@ export function AddExpense() {
       </Card>
     </Screen>
   );
+}
+
+/** /groups/:id/expenses/new and /groups/:id/expenses/:expenseId */
+export function ExpenseScreen() {
+  const { expenseId } = useParams();
+  return (
+    <GroupLoader back="/groups">
+      {(group) => {
+        const expense = expenseId ? group.expenses.find((e) => e.id === expenseId) : undefined;
+        // The expense was deleted, perhaps by someone else.
+        if (expenseId && !expense) return <Navigate to={`/groups/${group.id}`} replace />;
+        return <ExpenseForm key={`${group.id}:${expenseId ?? "new"}`} group={group} expense={expense} />;
+      }}
+    </GroupLoader>
+  );
+}
+
+/** /expense/new, from the Home button: start in the most recent group. */
+export function NewExpenseRedirect() {
+  const groups = useGroups();
+  if (groups.isPending) return <Loading />;
+  const first = groups.data?.[0];
+  return <Navigate to={first ? `/groups/${first.id}/expenses/new` : "/groups/new"} replace />;
 }

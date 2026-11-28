@@ -29,3 +29,13 @@ export function formatMonth(iso: string, lang: string): string {
     new Date(y!, m! - 1, 1),
   );
 }
+
+export function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** A timestamp as a short local date, e.g. "24 Nov". */
+export function formatTimestamp(ms: number, lang: string): string {
+  return new Intl.DateTimeFormat(numberLocale(lang), { day: "numeric", month: "short" }).format(new Date(ms));
+}
