@@ -299,7 +299,7 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
                 </form>
               ) : (
                 <div className="flex items-center gap-3">
-                  <Avatar id={m.id} name={m.name} />
+                  <Avatar id={m.id} name={m.name} avatar={m.avatar} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">
                       {m.name}
@@ -601,10 +601,10 @@ function GroupView({ group }: { group: Group }) {
                           {ledger.transfers[cur]!.map((tr) => (
                             <li key={`${tr.from}-${tr.to}`} className="flex items-center gap-3 px-4 py-3">
                               <span className="flex min-w-0 flex-1 items-center gap-2">
-                                <Avatar id={tr.from} name={memberById.get(tr.from)?.name ?? "?"} size="sm" />
+                                <Avatar id={tr.from} name={memberById.get(tr.from)?.name ?? "?"} avatar={memberById.get(tr.from)?.avatar} size="sm" />
                                 <span className="truncate font-semibold">{name(tr.from)}</span>
                                 <ArrowRightIcon size={14} weight="bold" className="shrink-0 text-muted" aria-label={t("group.pays")} />
-                                <Avatar id={tr.to} name={memberById.get(tr.to)?.name ?? "?"} size="sm" />
+                                <Avatar id={tr.to} name={memberById.get(tr.to)?.name ?? "?"} avatar={memberById.get(tr.to)?.avatar} size="sm" />
                                 <span className="truncate font-semibold">{name(tr.to)}</span>
                               </span>
                               <span className="flex flex-col items-end gap-1">

@@ -49,13 +49,13 @@ export async function loadGroup(c: Ctx, groupId: string): Promise<GroupRow> {
 export async function loadMembers(db: D1Database, groupId: string): Promise<Member[]> {
   const { results } = await db
     .prepare(
-      `SELECT m.id, COALESCE(u.name, m.name) AS name, m.email, m.user_id
+      `SELECT m.id, COALESCE(u.name, m.name) AS name, m.email, m.user_id, u.avatar
        FROM group_members m LEFT JOIN users u ON u.id = m.user_id
        WHERE m.group_id = ? ORDER BY m.created_at, m.id`,
     )
     .bind(groupId)
-    .all<{ id: string; name: string; email: string | null; user_id: string | null }>();
-  return results.map((r) => ({ id: r.id, name: r.name, email: r.user_id ? null : r.email, userId: r.user_id }));
+    .all<{ id: string; name: string; email: string | null; user_id: string | null; avatar: string | null }>();
+  return results.map((r) => ({ id: r.id, name: r.name, email: r.user_id ? null : r.email, userId: r.user_id, avatar: r.avatar ?? null }));
 }
 
 export const groups = new Hono<AppEnv>();

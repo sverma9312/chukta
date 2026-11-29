@@ -15,6 +15,7 @@ export interface UserRow {
   google_sub: string | null;
   lang: Lang;
   currency: string;
+  avatar?: string | null;
   notify_group: number;
   notify_expense: number;
   notify_payment: number;

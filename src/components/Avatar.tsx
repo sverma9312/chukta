@@ -20,19 +20,48 @@ const SIZES = {
   sm: "size-8 text-[11px]",
   md: "size-10 text-sm",
   lg: "size-14 text-lg",
+  xl: "size-20 text-2xl",
+};
+
+const EMOJI_SIZES = {
+  sm: "text-base",
+  md: "text-xl",
+  lg: "text-3xl",
+  xl: "text-4xl",
 };
 
 export function Avatar({
   id,
   name,
+  avatar,
   size = "md",
   className,
 }: {
   id: string;
   name: string;
+  avatar?: string | null;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
+  if (avatar && avatar.includes(":")) {
+    const colonIdx = avatar.indexOf(":");
+    const emoji = avatar.slice(0, colonIdx);
+    const bg = avatar.slice(colonIdx + 1);
+    return (
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: bg }}
+        className={cn(
+          "inline-flex shrink-0 select-none items-center justify-center rounded-full shadow-inner",
+          SIZES[size],
+          className,
+        )}
+      >
+        <span className={cn("leading-none select-none", EMOJI_SIZES[size])}>{emoji}</span>
+      </span>
+    );
+  }
+
   return (
     <span
       aria-hidden="true"
@@ -48,13 +77,19 @@ export function Avatar({
   );
 }
 
-export function AvatarStack({ people, max = 4 }: { people: { id: string; name: string }[]; max?: number }) {
+export function AvatarStack({
+  people,
+  max = 4,
+}: {
+  people: { id: string; name: string; avatar?: string | null }[];
+  max?: number;
+}) {
   const shown = people.slice(0, max);
   const extra = people.length - shown.length;
   return (
     <span className="flex -space-x-1.5">
       {shown.map((p) => (
-        <Avatar key={p.id} id={p.id} name={p.name} size="sm" className="ring-2 ring-surface" />
+        <Avatar key={p.id} id={p.id} name={p.name} avatar={p.avatar} size="sm" className="ring-2 ring-surface" />
       ))}
       {extra > 0 && (
         <span className="inline-flex size-8 items-center justify-center rounded-full bg-line text-[11px] font-bold text-muted ring-2 ring-surface">

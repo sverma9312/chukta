@@ -22,6 +22,7 @@ export function toUser(row: UserRow): User {
     name: row.name,
     lang: row.lang,
     currency: row.currency,
+    avatar: row.avatar ?? null,
     notifyGroup: row.notify_group === 1,
     notifyExpense: row.notify_expense === 1,
     notifyPayment: row.notify_payment === 1,
@@ -201,6 +202,7 @@ auth.patch("/me", requireUser, async (c) => {
   const name = body.name === undefined ? u.name : str(body.name, 80);
   const lang = body.lang === undefined ? u.lang : oneOf(body.lang, LANGS);
   const currency = body.currency === undefined ? u.currency : str(body.currency, 3);
+  const avatar = body.avatar === undefined ? (u.avatar ?? null) : body.avatar ? str(body.avatar, 64) : null;
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");
   const flag = (v: unknown, current: number) => (v === undefined ? current : v === true ? 1 : 0);
   const next: UserRow = {
@@ -208,14 +210,15 @@ auth.patch("/me", requireUser, async (c) => {
     name,
     lang,
     currency,
+    avatar,
     notify_group: flag(body.notifyGroup, u.notify_group),
     notify_expense: flag(body.notifyExpense, u.notify_expense),
     notify_payment: flag(body.notifyPayment, u.notify_payment),
   };
   await c.env.DB.prepare(
-    "UPDATE users SET name = ?, lang = ?, currency = ?, notify_group = ?, notify_expense = ?, notify_payment = ? WHERE id = ?",
+    "UPDATE users SET name = ?, lang = ?, currency = ?, avatar = ?, notify_group = ?, notify_expense = ?, notify_payment = ? WHERE id = ?",
   )
-    .bind(next.name, next.lang, next.currency, next.notify_group, next.notify_expense, next.notify_payment, u.id)
+    .bind(next.name, next.lang, next.currency, next.avatar, next.notify_group, next.notify_expense, next.notify_payment, u.id)
     .run();
   return c.json(toUser(next));
 });

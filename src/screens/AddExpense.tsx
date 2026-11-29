@@ -337,7 +337,7 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
               setPayer(m.id);
             }}
           >
-            <Avatar id={m.id} name={m.name} size="sm" />
+            <Avatar id={m.id} name={m.name} avatar={m.avatar} size="sm" />
             {name(m.id)}
           </Chip>
         ))}
@@ -405,11 +405,11 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
 
       <Card className="mt-3 overflow-hidden">
         <ul className="divide-y divide-line">
-          {group.members.map(({ id: m, name: fullName }) => {
+          {group.members.map(({ id: m, name: fullName, avatar }) => {
             const share = split.amounts[m];
             return (
               <li key={m} className="flex items-center gap-3 px-4 py-3">
-                <Avatar id={m} name={fullName} />
+                <Avatar id={m} name={fullName} avatar={avatar} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{name(m)}</span>
                   {mode !== "exact" && (
@@ -510,7 +510,7 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
         <Card className="divide-y divide-line overflow-hidden">
           {group.members.map((m) => (
             <div key={m.id} className="flex items-center gap-3 p-3.5">
-              <Avatar id={m.id} name={m.name} size="sm" />
+              <Avatar id={m.id} name={m.name} avatar={m.avatar} size="sm" />
               <span className="min-w-0 flex-1 truncate font-semibold">{name(m.id)}</span>
               <div className="flex w-36 items-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand-800">
                 <input

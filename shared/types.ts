@@ -32,6 +32,7 @@ export interface User {
   name: string;
   lang: Lang;
   currency: string;
+  avatar?: string | null;
   notifyGroup: boolean;
   notifyExpense: boolean;
   notifyPayment: boolean;
@@ -49,6 +50,7 @@ export interface Member {
   name: string;
   email: string | null;
   userId: string | null;
+  avatar?: string | null;
 }
 
 export interface Share {

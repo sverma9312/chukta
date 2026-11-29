@@ -47,7 +47,7 @@ function PersonSelect({
   const current = group.members.find((m) => m.id === value);
   return (
     <label className="flex items-center gap-3">
-      <Avatar id={value} name={current?.name ?? "?"} size="lg" />
+      <Avatar id={value} name={current?.name ?? "?"} avatar={current?.avatar} size="lg" />
       <span className="sr-only">{label}</span>
       <select
         value={value}
