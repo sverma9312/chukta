@@ -1,21 +1,32 @@
 import { SignOutIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
-import { DEFAULT_CURRENCY } from "../../shared/currencies";
 import { Avatar } from "../components/Avatar";
-import { Switch } from "../components/controls";
+import { Switch, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
+import { ErrorNote } from "../components/feedback";
 import { LanguageToggle } from "../components/LanguageToggle";
 import { Card, Screen, SectionTitle } from "../components/Screen";
-import { ME, people } from "../sample/data";
+import { useSignOut, useUpdateMe, useUser } from "../lib/queries";
+
+const NOTIFICATIONS = [
+  { key: "group", field: "notifyGroup" },
+  { key: "expense", field: "notifyExpense" },
+  { key: "payment", field: "notifyPayment" },
+] as const;
 
 export function Account() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const me = people[ME]!;
-  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
-  const [notif, setNotif] = useState({ group: true, expense: true, payment: true });
+  const me = useUser();
+  const update = useUpdateMe();
+  const signOut = useSignOut();
+  const [name, setName] = useState(me.name);
+
+  const saveName = () => {
+    const next = name.trim();
+    if (next && next !== me.name) update.mutate({ name: next });
+    else setName(me.name);
+  };
 
   return (
     <Screen tabs>
@@ -23,37 +34,53 @@ export function Account() {
 
       <Card className="flex items-center gap-4 p-4">
         <Avatar id={me.id} name={me.name} size="lg" />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-bold">{me.name}</p>
-          <p className="truncate text-sm text-muted">aarav@example.com</p>
+        <div className="min-w-0 flex-1">
+          <label htmlFor="name" className="sr-only">
+            {t("account.name")}
+          </label>
+          <input
+            id="name"
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={saveName}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className={inputClass}
+          />
+          <p className="mt-1.5 truncate px-1 text-sm text-muted">{me.email}</p>
         </div>
       </Card>
+      <div className="mt-3 empty:hidden">
+        <ErrorNote error={update.error ?? signOut.error} />
+      </div>
 
       <SectionTitle>{t("account.language")}</SectionTitle>
       <LanguageToggle size="lg" />
 
       <SectionTitle>{t("account.currency")}</SectionTitle>
       <Card className="overflow-hidden">
-        <CurrencyPicker value={currency} onChange={setCurrency} variant="row" />
+        <CurrencyPicker
+          value={me.currency}
+          onChange={(currency) => update.mutate({ currency })}
+          variant="row"
+          label={t("account.currency")}
+        />
       </Card>
 
       <SectionTitle>{t("account.notifications")}</SectionTitle>
       <Card className="divide-y divide-line">
-        {(["group", "expense", "payment"] as const).map((key) => (
+        {NOTIFICATIONS.map(({ key, field }) => (
           <div key={key} className="flex items-center justify-between gap-4 px-4 py-3.5">
             <span className="font-medium">{t(`account.notif.${key}`)}</span>
-            <Switch
-              checked={notif[key]}
-              onChange={(v) => setNotif({ ...notif, [key]: v })}
-              label={t(`account.notif.${key}`)}
-            />
+            <Switch checked={me[field]} onChange={(v) => update.mutate({ [field]: v })} label={t(`account.notif.${key}`)} />
           </div>
         ))}
       </Card>
 
       <button
         type="button"
-        onClick={() => navigate("/login")}
+        disabled={signOut.isPending}
+        onClick={() => signOut.mutate()}
         className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3.5 font-bold text-owe-600 hover:bg-owe-50"
       >
         <SignOutIcon size={20} weight="bold" />

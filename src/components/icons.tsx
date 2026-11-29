@@ -14,7 +14,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { cn } from "../lib/format";
-import type { Category, GroupType } from "../sample/data";
+import type { Category, GroupType } from "../../shared/types";
 
 export const GROUP_ICONS: Record<GroupType, Icon> = {
   trip: AirplaneTiltIcon,

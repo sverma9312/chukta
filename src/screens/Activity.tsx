@@ -1,77 +1,111 @@
-import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
+import { ArrowsLeftRightIcon, ReceiptIcon, UsersThreeIcon, type Icon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
-import { CategoryIcon } from "../components/icons";
+import { Link } from "react-router";
+import type { ActivityItem } from "../../shared/types";
+import { LoadError, Loading } from "../components/feedback";
 import { useMoney } from "../components/Money";
 import { Card, Screen } from "../components/Screen";
-import { cn, firstName, formatDay } from "../lib/format";
-import { myShareOf } from "../lib/ledger";
-import { ME, expenses, groups, payments, people } from "../sample/data";
+import { cn, firstName, formatTimestamp } from "../lib/format";
+import { useActivity, useGroups, useUser } from "../lib/queries";
+
+function useDescribe() {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const me = useUser();
+
+  return (item: ActivityItem): { text: string; detail: { text: string; good: boolean } | null } => {
+    const d = item.data;
+    const group = item.groupName;
+    const mine = item.actorId === me.id;
+    const actor = firstName(item.actorName);
+    const who = mine ? t("activity.actorYou") : t("activity.actorOther", { name: actor });
+    const amount = d.amount !== undefined && d.currency ? money(d.amount, d.currency) : "";
+    const what = d.description ?? "";
+
+    let text: string;
+    switch (item.type) {
+      case "group_created":
+        text = t("activity.group_created", { who, group });
+        break;
+      case "member_added":
+        text = t("activity.member_added", { who, group, name: d.userId === me.id ? t("common.you") : (d.name ?? "") });
+        break;
+      case "member_joined":
+        text = t("activity.member_joined", { group, name: mine ? t("common.you") : actor });
+        break;
+      case "payment_added": {
+        const from = firstName(d.fromName ?? "");
+        const to = firstName(d.toName ?? "");
+        if (d.fromUserId === me.id) text = t("activity.youPaid", { to, amount, group });
+        else if (d.toUserId === me.id) text = t("activity.paidYou", { from, amount, group });
+        else text = t("activity.paid", { from, to, amount, group });
+        break;
+      }
+      case "payment_deleted":
+        text = t("activity.payment_deleted", { who, amount, group });
+        break;
+      default:
+        text = t(`activity.${item.type}`, { who, what, group });
+    }
+
+    const net = d.nets?.[me.id];
+    const detail =
+      net && d.currency && item.type !== "expense_deleted"
+        ? { text: `${t(net > 0 ? "group.youLent" : "group.youBorrowed")} ${money(Math.abs(net), d.currency)}`, good: net > 0 }
+        : null;
+    return { text, detail };
+  };
+}
+
+function iconFor(type: ActivityItem["type"]): { Glyph: Icon; tone: string } {
+  if (type.startsWith("payment")) return { Glyph: ArrowsLeftRightIcon, tone: "bg-owed-50 text-owed-700" };
+  if (type.startsWith("expense")) return { Glyph: ReceiptIcon, tone: "border border-line bg-canvas text-brand-700" };
+  return { Glyph: UsersThreeIcon, tone: "bg-brand-50 text-brand-700" };
+}
 
 export function Activity() {
   const { t, i18n } = useTranslation();
-  const money = useMoney();
-  const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
-  const name = (id: string) => firstName(people[id]?.name ?? "?");
-
-  const items = [
-    ...expenses.map((e) => {
-      const share = myShareOf(e, ME);
-      return {
-        id: e.id,
-        date: e.date,
-        icon: <CategoryIcon category={e.category} />,
-        text:
-          e.createdBy === ME
-            ? t("activity.youAdded", { what: e.description, group: groupName(e.groupId) })
-            : t("activity.added", { who: name(e.createdBy), what: e.description, group: groupName(e.groupId) }),
-        sub:
-          share === 0
-            ? null
-            : {
-                text: t(share > 0 ? "group.youLent" : "group.youBorrowed") + " " + money(Math.abs(share), e.currency),
-                good: share > 0,
-              },
-      };
-    }),
-    ...payments.map((p) => ({
-      id: p.id,
-      date: p.date,
-      icon: (
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-owed-50 text-owed-700">
-          <ArrowsLeftRightIcon size={20} weight="bold" />
-        </span>
-      ),
-      text:
-        p.from === ME
-          ? t("activity.youPaid", { to: name(p.to), amount: money(p.amount, p.currency) })
-          : p.to === ME
-            ? t("activity.paidYou", { from: name(p.from), amount: money(p.amount, p.currency) })
-            : t("activity.paid", { from: name(p.from), to: name(p.to), amount: money(p.amount, p.currency) }),
-      sub: null,
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  const activity = useActivity();
+  const groups = useGroups();
+  const describe = useDescribe();
 
   return (
-    <Screen tabs addExpenseFor>
+    <Screen tabs addExpenseFor={(groups.data?.length ?? 0) > 0 ? true : undefined}>
       <h1 className="mb-4 px-1 text-2xl font-extrabold tracking-tight">{t("activity.title")}</h1>
-      <Card className="overflow-hidden">
-        <ul className="divide-y divide-line">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-start gap-3 px-4 py-3.5">
-              {item.icon}
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] leading-snug">{item.text}</span>
-                {item.sub && (
-                  <span className={cn("num mt-0.5 block text-sm font-semibold", item.sub.good ? "text-owed-700" : "text-owe-600")}>
-                    {item.sub.text}
-                  </span>
-                )}
-              </span>
-              <span className="num shrink-0 text-xs text-muted">{formatDay(item.date, i18n.language)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {activity.isPending ? (
+        <Loading />
+      ) : activity.isError ? (
+        <LoadError error={activity.error} onRetry={() => void activity.refetch()} />
+      ) : activity.data.length === 0 ? (
+        <p className="px-6 py-16 text-center text-muted">{t("activity.empty")}</p>
+      ) : (
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-line">
+            {activity.data.map((item) => {
+              const { text, detail } = describe(item);
+              const { Glyph, tone } = iconFor(item.type);
+              return (
+                <li key={item.id}>
+                  <Link to={`/groups/${item.groupId}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-canvas/60">
+                    <span aria-hidden="true" className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-xl", tone)}>
+                      <Glyph size={20} weight={item.type.startsWith("payment") ? "bold" : "duotone"} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] leading-snug">{text}</span>
+                      {detail && (
+                        <span className={cn("num mt-0.5 block text-sm font-semibold", detail.good ? "text-owed-700" : "text-owe-600")}>
+                          {detail.text}
+                        </span>
+                      )}
+                    </span>
+                    <span className="num shrink-0 text-xs text-muted">{formatTimestamp(item.createdAt, i18n.language)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
     </Screen>
   );
 }
