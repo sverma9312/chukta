@@ -59,8 +59,19 @@ function ExpenseRow({ e, group }: { e: Expense; group: Group }) {
   const { t } = useTranslation();
   const name = useMemberName(group);
   const money = useMoney();
-  const payer = e.shares.find((s) => s.paid > 0)?.memberId ?? "";
+  const payers = e.shares.filter((s) => s.paid > 0);
+  const singlePayer = payers[0]?.memberId ?? "";
   const share = netShare(e, group.myMemberId);
+
+  const payerText =
+    payers.length <= 1
+      ? singlePayer === group.myMemberId
+        ? t("group.youPaid", { amount: money(e.amount, e.currency) })
+        : t("group.paidBy", { name: name(singlePayer), amount: money(e.amount, e.currency) })
+      : t("group.multiplePaid", {
+          names: payers.map((p) => name(p.memberId)).join(", "),
+          amount: money(e.amount, e.currency),
+        });
 
   return (
     <li>
@@ -69,11 +80,7 @@ function ExpenseRow({ e, group }: { e: Expense; group: Group }) {
         <CategoryIcon category={e.category} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{e.description}</span>
-          <span className="block truncate text-sm text-muted">
-            {payer === group.myMemberId
-              ? t("group.youPaid", { amount: money(e.amount, e.currency) })
-              : t("group.paidBy", { name: name(payer), amount: money(e.amount, e.currency) })}
-          </span>
+          <span className="block truncate text-sm text-muted">{payerText}</span>
         </span>
         <span className="text-right">
           {!share ? (

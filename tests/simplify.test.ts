@@ -29,6 +29,26 @@ describe("netBalances", () => {
     const net = netBalances([{ paid: { a: 500, b: 100 }, owed: { a: 200, b: 200, c: 200 } }], []);
     expect(Object.fromEntries(net)).toEqual({ a: 300, b: -100, c: -200 });
   });
+  it("handles multi-payer split like Saurabh (250) and Abhishek (150) with Pratyush", () => {
+    const net = netBalances(
+      [{
+        paid: { saurabh: 25000, abhishek: 15000, pratyush: 0 },
+        owed: { saurabh: 13334, abhishek: 13333, pratyush: 13333 },
+      }],
+      [],
+    );
+    expect(Object.fromEntries(net)).toEqual({
+      saurabh: 11666,
+      abhishek: 1667,
+      pratyush: -13333,
+    });
+    const transfers = simplifyDebts(net);
+    expect(transfers).toEqual([
+      { from: "pratyush", to: "saurabh", amount: 11666 },
+      { from: "pratyush", to: "abhishek", amount: 1667 },
+    ]);
+    expect(settle(net, transfers)).toBe(true);
+  });
 });
 
 describe("simplifyDebts", () => {

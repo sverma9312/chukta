@@ -1,4 +1,4 @@
-import { CaretRightIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
@@ -8,7 +8,7 @@ import { CATEGORIES, type Category, type Expense, type GroupDetail, type SplitMo
 import { Avatar } from "../components/Avatar";
 import { Chip, Field, Segmented, inputBase, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
-import { ErrorNote, Loading } from "../components/feedback";
+import { ErrorNote, Loading, Sheet } from "../components/feedback";
 import { CATEGORY_ICONS, GroupIcon } from "../components/icons";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
 import { api } from "../lib/api";
@@ -106,7 +106,23 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
   const [description, setDescription] = useState(expense?.description ?? "");
   const [category, setCategory] = useState<Category>(expense?.category ?? "general");
   const [date, setDate] = useState(expense?.date ?? todayIso());
-  const [payer, setPayer] = useState(expense?.shares.find((s) => s.paid > 0)?.memberId ?? group.myMemberId);
+
+  const payersInExpense = expense?.shares.filter((s) => s.paid > 0) ?? [];
+  const initialIsMultiple = payersInExpense.length > 1;
+  const [isMultiplePayer, setIsMultiplePayer] = useState(initialIsMultiple);
+  const [payer, setPayer] = useState(
+    payersInExpense.length === 1 ? payersInExpense[0]!.memberId : group.myMemberId,
+  );
+  const [multiplePaid, setMultiplePaid] = useState<Record<string, string>>(() => {
+    if (expense && payersInExpense.length > 0) {
+      return Object.fromEntries(
+        expense.shares.map((s) => [s.memberId, s.paid > 0 ? amountToText(s.paid, expense.currency) : ""]),
+      );
+    }
+    return {};
+  });
+  const [payerSheetOpen, setPayerSheetOpen] = useState(false);
+
   const [mode, setMode] = useState<SplitMode>(initialMode);
   const [included, setIncluded] = useState(
     () => new Set(expense && initialMode === "equal" ? expense.shares.filter((s) => s.owed > 0).map((s) => s.memberId) : members),
@@ -125,7 +141,14 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
 
   const total = parseAmount(amountText, currency) ?? 0;
   const split = computeSplit(mode, total, members, included, exact, percent, shares, currency);
-  const canSave = total > 0 && description.trim() !== "" && split.valid && !save.isPending;
+
+  const sumMultiplePaid = members.reduce(
+    (sum, m) => sum + (parseAmount(multiplePaid[m] ?? "", currency) ?? 0),
+    0,
+  );
+  const multiplePaidValid = !isMultiplePayer || (sumMultiplePaid === total && total > 0);
+
+  const canSave = total > 0 && description.trim() !== "" && split.valid && multiplePaidValid && !save.isPending;
 
   const fmt = (minor: number) => formatMoney(Math.round(minor), currency, lang);
   const st = split.status;
@@ -151,7 +174,15 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
             : mode === "shares"
               ? Object.fromEntries(members.map((m) => [m, shares[m] ?? 0]))
               : null,
-        shares: members.map((m) => ({ memberId: m, paid: m === payer ? total : 0, owed: split.amounts[m] ?? 0 })),
+        shares: members.map((m) => ({
+          memberId: m,
+          paid: isMultiplePayer
+            ? (parseAmount(multiplePaid[m] ?? "", currency) ?? 0)
+            : m === payer
+              ? total
+              : 0,
+          owed: split.amounts[m] ?? 0,
+        })),
       },
       { onSuccess: () => navigate(backTo, { replace: true }) },
     );
@@ -279,12 +310,68 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
       <h2 className="mb-2 mt-6 px-1 font-bold">{t("expense.paidBy")}</h2>
       <div className="flex flex-wrap gap-2">
         {group.members.map((m) => (
-          <Chip key={m.id} selected={payer === m.id} onClick={() => setPayer(m.id)}>
+          <Chip
+            key={m.id}
+            selected={!isMultiplePayer && payer === m.id}
+            onClick={() => {
+              setIsMultiplePayer(false);
+              setPayer(m.id);
+            }}
+          >
             <Avatar id={m.id} name={m.name} size="sm" />
             {name(m.id)}
           </Chip>
         ))}
+        <Chip
+          selected={isMultiplePayer}
+          onClick={() => {
+            setIsMultiplePayer(true);
+            setPayerSheetOpen(true);
+          }}
+        >
+          <UsersThreeIcon size={18} weight={isMultiplePayer ? "bold" : "regular"} />
+          {t("expense.multiplePeople")}
+        </Chip>
       </div>
+
+      {isMultiplePayer && (
+        <div className="mt-3 flex items-center justify-between rounded-2xl border border-line bg-canvas p-3.5">
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="truncate font-bold text-ink">
+              {members.filter((m) => (parseAmount(multiplePaid[m] ?? "", currency) ?? 0) > 0).length > 0
+                ? members
+                    .filter((m) => (parseAmount(multiplePaid[m] ?? "", currency) ?? 0) > 0)
+                    .map((m) => `${name(m)}: ${formatMoney(parseAmount(multiplePaid[m] ?? "", currency) ?? 0, currency, lang)}`)
+                    .join(", ")
+                : t("expense.noPayersYet")}
+            </p>
+            {total > 0 && (
+              <p className={cn("mt-1 font-semibold", sumMultiplePaid === total ? "text-owed-700" : "text-owe-600")}>
+                {sumMultiplePaid === total
+                  ? `✓ ${t("expense.totalPaid", { paid: fmt(sumMultiplePaid), total: fmt(total) })}`
+                  : sumMultiplePaid < total
+                    ? t("expense.paidMismatch", {
+                        paid: fmt(sumMultiplePaid),
+                        total: fmt(total),
+                        diff: fmt(total - sumMultiplePaid),
+                      })
+                    : t("expense.paidOver", {
+                        paid: fmt(sumMultiplePaid),
+                        total: fmt(total),
+                        diff: fmt(sumMultiplePaid - total),
+                      })}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPayerSheetOpen(true)}
+            className="ml-3 shrink-0 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-bold text-brand-800 hover:bg-brand-50"
+          >
+            {t("common.edit")}
+          </button>
+        </div>
+      )}
 
       <h2 className="mb-2 mt-6 px-1 font-bold">{t("expense.splitHow")}</h2>
       <Segmented
@@ -387,6 +474,76 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
           </p>
         )}
       </Card>
+
+      <Sheet open={payerSheetOpen} onClose={() => setPayerSheetOpen(false)} label={t("expense.multiplePaidTitle")}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-xl font-extrabold tracking-tight">{t("expense.multiplePaidTitle")}</h2>
+          <button
+            type="button"
+            onClick={() => setPayerSheetOpen(false)}
+            aria-label={t("common.close")}
+            className="-mr-2 inline-flex size-10 items-center justify-center rounded-full text-muted hover:bg-line/60"
+          >
+            <XIcon size={20} weight="bold" />
+          </button>
+        </div>
+        <p className="mb-4 text-sm text-muted">{t("expense.multiplePaidSubtitle")}</p>
+        <Card className="divide-y divide-line overflow-hidden">
+          {group.members.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 p-3.5">
+              <Avatar id={m.id} name={m.name} size="sm" />
+              <span className="min-w-0 flex-1 truncate font-semibold">{name(m.id)}</span>
+              <div className="flex w-36 items-center rounded-xl border border-line bg-surface px-3 py-1.5 focus-within:border-brand-800">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={multiplePaid[m.id] ?? ""}
+                  onChange={(e) => {
+                    const next = e.target.value.replace(/[^0-9.]/g, "");
+                    setMultiplePaid((prev) => ({ ...prev, [m.id]: next }));
+                  }}
+                  className="w-full bg-transparent text-right font-bold text-ink focus:outline-none"
+                />
+              </div>
+            </div>
+          ))}
+        </Card>
+        <div className="mt-4 space-y-3">
+          <div className="flex items-center justify-between px-1 text-sm font-semibold">
+            <span className="text-muted">
+              {t("expense.totalPaid", { paid: fmt(sumMultiplePaid), total: total > 0 ? fmt(total) : "–" })}
+            </span>
+            {sumMultiplePaid === total && total > 0 && <span className="text-xs font-bold text-owed-700">✓ Matches</span>}
+            {sumMultiplePaid !== total && total > 0 && (
+              <span className="text-xs font-bold text-owe-600">
+                {sumMultiplePaid < total ? `${fmt(total - sumMultiplePaid)} left` : `${fmt(sumMultiplePaid - total)} over`}
+              </span>
+            )}
+          </div>
+          {total !== sumMultiplePaid && sumMultiplePaid > 0 && (
+            <button
+              type="button"
+              onClick={() => setAmountText(amountToText(sumMultiplePaid, currency))}
+              className="w-full rounded-2xl border border-brand-200 bg-brand-50 py-2.5 text-xs font-bold text-brand-800 hover:bg-brand-100"
+            >
+              {t("expense.useAsTotal", { amount: fmt(sumMultiplePaid) })}
+            </button>
+          )}
+          <PrimaryButton
+            type="button"
+            onClick={() => {
+              if (total === 0 && sumMultiplePaid > 0) {
+                setAmountText(amountToText(sumMultiplePaid, currency));
+              }
+              setPayerSheetOpen(false);
+            }}
+          >
+            <CheckIcon size={20} weight="bold" />
+            {t("common.done")}
+          </PrimaryButton>
+        </div>
+      </Sheet>
     </Screen>
   );
 }
