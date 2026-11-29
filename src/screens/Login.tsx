@@ -170,9 +170,12 @@ function CodeInput({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-/** Where to go after signing in: only paths inside this app. */
+/** Where to go after signing in: only paths inside this app (never back to /account or /login). */
 function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next === "/account" || next === "/login") {
+    return "/";
+  }
+  return next;
 }
 
 export function Login() {

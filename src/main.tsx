@@ -33,7 +33,8 @@ function RequireAuth() {
   if (me.isError) return <LoadError error={me.error} onRetry={() => void me.refetch()} />;
   if (!me.data) {
     const next = location.pathname + location.search;
-    return <Navigate to={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
+    const isHomeOrAccount = next === "/" || next.startsWith("/account");
+    return <Navigate to={isHomeOrAccount ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
   }
   return <Outlet />;
 }
