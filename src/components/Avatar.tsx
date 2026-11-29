@@ -1,0 +1,66 @@
+import { cn, initials } from "../lib/format";
+
+// Soft background / strong foreground pairs, all AA-compliant.
+const TONES = [
+  "bg-brand-100 text-brand-800",
+  "bg-saffron-100 text-saffron-700",
+  "bg-owed-50 text-owed-700",
+  "bg-owe-50 text-owe-600",
+  "bg-[#ece6f6] text-[#553585]",
+  "bg-[#e4edf4] text-[#2a5170]",
+];
+
+function tone(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TONES[h % TONES.length]!;
+}
+
+const SIZES = {
+  sm: "size-8 text-[11px]",
+  md: "size-10 text-sm",
+  lg: "size-14 text-lg",
+};
+
+export function Avatar({
+  id,
+  name,
+  size = "md",
+  className,
+}: {
+  id: string;
+  name: string;
+  size?: keyof typeof SIZES;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full font-bold",
+        tone(id),
+        SIZES[size],
+        className,
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+export function AvatarStack({ people, max = 4 }: { people: { id: string; name: string }[]; max?: number }) {
+  const shown = people.slice(0, max);
+  const extra = people.length - shown.length;
+  return (
+    <span className="flex -space-x-1.5">
+      {shown.map((p) => (
+        <Avatar key={p.id} id={p.id} name={p.name} size="sm" className="ring-2 ring-surface" />
+      ))}
+      {extra > 0 && (
+        <span className="inline-flex size-8 items-center justify-center rounded-full bg-line text-[11px] font-bold text-muted ring-2 ring-surface">
+          +{extra}
+        </span>
+      )}
+    </span>
+  );
+}

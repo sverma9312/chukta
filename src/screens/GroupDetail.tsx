@@ -1,0 +1,489 @@
+import {
+  ArrowRightIcon,
+  ArrowsLeftRightIcon,
+  CheckIcon,
+  CopyIcon,
+  ShareNetworkIcon,
+  SparkleIcon,
+  TrashIcon,
+  UserPlusIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
+import type { Expense, GroupDetail as Group, Member, Settlement } from "../../shared/types";
+import { Avatar, AvatarStack } from "../components/Avatar";
+import { Segmented, Switch, inputClass } from "../components/controls";
+import { EmptyState, ErrorNote, LoadError, Loading, Sheet } from "../components/feedback";
+import { CategoryIcon, GroupIcon } from "../components/icons";
+import { Money, useMoney } from "../components/Money";
+import { Card, Screen } from "../components/Screen";
+import { ApiError } from "../lib/api";
+import { cn, firstName, formatDay, formatMonth } from "../lib/format";
+import { groupLedger, netShare } from "../lib/ledger";
+import {
+  useAddMember,
+  useDeleteGroup,
+  useDeleteSettlement,
+  useGroup,
+  useRemoveMember,
+  useUpdateGroup,
+  useUser,
+} from "../lib/queries";
+
+type Entry = { kind: "expense"; item: Expense } | { kind: "payment"; item: Settlement };
+
+/** Short display names for a group's members, with "You" for the signed-in user. */
+export function useMemberName(group: Group) {
+  const { t } = useTranslation();
+  const byId = new Map(group.members.map((m) => [m.id, m]));
+  return (id: string) => (id === group.myMemberId ? t("common.you") : firstName(byId.get(id)?.name ?? "?"));
+}
+
+function DateStack({ iso }: { iso: string }) {
+  const { i18n } = useTranslation();
+  const [day, month] = formatDay(iso, i18n.language).split(" ");
+  return (
+    <span className="w-9 shrink-0 text-center text-xs font-semibold uppercase leading-tight text-muted">
+      <span className="num block text-lg font-bold text-ink">{day}</span>
+      <span className="block">{month}</span>
+    </span>
+  );
+}
+
+function ExpenseRow({ e, group }: { e: Expense; group: Group }) {
+  const { t } = useTranslation();
+  const name = useMemberName(group);
+  const money = useMoney();
+  const payer = e.shares.find((s) => s.paid > 0)?.memberId ?? "";
+  const share = netShare(e, group.myMemberId);
+
+  return (
+    <li>
+      <Link to={`/groups/${group.id}/expenses/${e.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-canvas/60">
+        <DateStack iso={e.date} />
+        <CategoryIcon category={e.category} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{e.description}</span>
+          <span className="block truncate text-sm text-muted">
+            {payer === group.myMemberId
+              ? t("group.youPaid", { amount: money(e.amount, e.currency) })
+              : t("group.paidBy", { name: name(payer), amount: money(e.amount, e.currency) })}
+          </span>
+        </span>
+        <span className="text-right">
+          {!share ? (
+            <span className="text-xs text-muted">{t("group.notInvolved")}</span>
+          ) : (
+            <>
+              <span className={cn("block text-xs", share > 0 ? "text-owed-700" : "text-owe-600")}>
+                {t(share > 0 ? "group.youLent" : "group.youBorrowed")}
+              </span>
+              <Money minor={share} currency={e.currency} tone="auto" className="font-bold" />
+            </>
+          )}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function PaymentRow({ p, group }: { p: Settlement; group: Group }) {
+  const { t } = useTranslation();
+  const name = useMemberName(group);
+  const money = useMoney();
+  const remove = useDeleteSettlement(group.id);
+  return (
+    <li className="flex items-center gap-3 py-2 pl-4 pr-2">
+      <DateStack iso={p.date} />
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-owed-50 text-owed-700"
+      >
+        <ArrowsLeftRightIcon size={20} weight="bold" />
+      </span>
+      <span className="min-w-0 flex-1 text-sm text-muted">
+        {t("group.paymentRow", { from: name(p.from), to: name(p.to) })}
+        {p.note && <span className="block truncate text-xs">{p.note}</span>}
+      </span>
+      <Money minor={p.amount} currency={p.currency} className="text-sm font-semibold text-muted" />
+      <button
+        type="button"
+        aria-label={t("group.deletePayment")}
+        disabled={remove.isPending}
+        onClick={() => {
+          if (window.confirm(t("group.deletePaymentConfirm", { amount: money(p.amount, p.currency) }))) remove.mutate(p.id);
+        }}
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600"
+      >
+        <TrashIcon size={18} />
+      </button>
+    </li>
+  );
+}
+
+/** Invite link, adding people by name, and the member list. */
+function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const me = useUser();
+  const add = useAddMember(group.id);
+  const remove = useRemoveMember(group.id);
+  const deleteGroup = useDeleteGroup(group.id);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const link = `${location.origin}/join/${group.inviteToken}`;
+  const shareText = t("group.shareText", { group: group.name });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    add.mutate(
+      { name: name.trim(), email: email.trim() || undefined },
+      {
+        onSuccess: () => {
+          setName("");
+          setEmail("");
+        },
+      },
+    );
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} label={t("group.people")}>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-xl font-extrabold tracking-tight">{t("group.people")}</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("common.close")}
+          className="-mr-2 inline-flex size-10 items-center justify-center rounded-full text-muted hover:bg-line/60"
+        >
+          <XIcon size={20} weight="bold" />
+        </button>
+      </div>
+
+      <Card className="p-4">
+        <p className="font-bold">{t("group.inviteLink")}</p>
+        <p className="mt-0.5 text-sm text-muted">{t("group.inviteHelp")}</p>
+        <p className="mt-3 truncate rounded-xl bg-canvas px-3 py-2.5 text-sm text-muted">{link}</p>
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(link).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              });
+            }}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-sm font-bold text-brand-800 hover:border-brand-300"
+          >
+            {copied ? <CheckIcon size={18} weight="bold" /> : <CopyIcon size={18} weight="bold" />}
+            {copied ? t("group.copied") : t("group.copyLink")}
+          </button>
+          {"share" in navigator && (
+            <button
+              type="button"
+              // Rejects when the person closes the share dialog; nothing to do then.
+              onClick={() => void navigator.share({ text: shareText, url: link }).catch(() => undefined)}
+              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-800 text-sm font-bold text-white hover:bg-brand-700"
+            >
+              <ShareNetworkIcon size={18} weight="bold" />
+              {t("group.share")}
+            </button>
+          )}
+        </div>
+      </Card>
+
+      <Card className="mt-4 p-4">
+        <form onSubmit={submit} className="space-y-3">
+          <p className="font-bold">{t("group.addPerson")}</p>
+          <input
+            required
+            maxLength={60}
+            aria-label={t("group.personName")}
+            placeholder={t("group.personName")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass}
+          />
+          <input
+            type="email"
+            aria-label={t("group.personEmail")}
+            placeholder={t("group.personEmail")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputClass}
+          />
+          <p className="px-1 text-xs text-muted">{t("group.personEmailHelp")}</p>
+          <ErrorNote error={add.error} />
+          <button
+            type="submit"
+            disabled={name.trim() === "" || add.isPending}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-800 text-sm font-bold text-white hover:bg-brand-700 disabled:bg-brand-200"
+          >
+            <UserPlusIcon size={18} weight="bold" />
+            {t("group.add")}
+          </button>
+        </form>
+      </Card>
+
+      <Card className="mt-4 overflow-hidden">
+        <ul className="divide-y divide-line">
+          {group.members.map((m: Member) => (
+            <li key={m.id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar id={m.id} name={m.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">
+                  {m.name}
+                  {m.id === group.myMemberId && <span className="font-normal text-muted"> · {t("common.you")}</span>}
+                </span>
+                {m.userId === null && (
+                  <span className="block truncate text-sm text-muted">{m.email ?? t("group.notJoined")}</span>
+                )}
+              </span>
+              {m.userId === null && (
+                <button
+                  type="button"
+                  aria-label={t("group.remove", { name: m.name })}
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate(m.id)}
+                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600"
+                >
+                  <TrashIcon size={18} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <div className="mt-3">
+        <ErrorNote error={remove.error ?? deleteGroup.error} />
+      </div>
+
+      {group.createdBy === me.id && (
+        <button
+          type="button"
+          disabled={deleteGroup.isPending}
+          onClick={() => {
+            if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
+              deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
+            }
+          }}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-owe-600 hover:bg-owe-50"
+        >
+          <TrashIcon size={18} weight="bold" />
+          {t("group.deleteGroup")}
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+function GroupView({ group }: { group: Group }) {
+  const { t, i18n } = useTranslation();
+  const name = useMemberName(group);
+  const update = useUpdateGroup(group.id);
+  const [tab, setTab] = useState<"expenses" | "balances">("expenses");
+  const [peopleOpen, setPeopleOpen] = useState(false);
+
+  // Show the new setting immediately while it saves.
+  const simplify = update.isPending ? (update.variables.simplify ?? group.simplify) : group.simplify;
+  const ledger = groupLedger(group, simplify);
+  const memberById = new Map(group.members.map((m) => [m.id, m]));
+
+  const entries: Entry[] = [
+    ...group.expenses.map((item) => ({ kind: "expense" as const, item })),
+    ...group.settlements.map((item) => ({ kind: "payment" as const, item })),
+  ].sort((a, b) => b.item.date.localeCompare(a.item.date));
+
+  const months = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const key = entry.item.date.slice(0, 7);
+    months.set(key, [...(months.get(key) ?? []), entry]);
+  }
+
+  const currencies = Object.keys(ledger.transfers).sort((a, b) =>
+    a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
+  );
+  const totalTransfers = currencies.reduce((n, c) => n + ledger.transfers[c]!.length, 0);
+  const totalRaw = currencies.reduce((n, c) => n + ledger.rawCount[c]!, 0);
+  const mine = Object.entries(ledger.mine).sort(([a], [b]) =>
+    a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
+  );
+
+  return (
+    <Screen back="/groups" tabs addExpenseFor={group.id}>
+      <div className="flex items-start gap-4 px-1">
+        <GroupIcon type={group.type} size="lg" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+          <p className="text-sm text-muted">
+            {t(`groups.types.${group.type}`)} · {t("common.members", { count: group.members.length })} · {group.currency}
+          </p>
+          <div className="mt-2.5 flex items-center gap-3">
+            <AvatarStack people={group.members} />
+            <button
+              type="button"
+              onClick={() => setPeopleOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-300"
+            >
+              <UserPlusIcon size={14} weight="bold" />
+              {t("group.invite")}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <Card className="mt-5 divide-y divide-line">
+        {mine.length === 0 ? (
+          <p className="px-4 py-3.5 font-semibold text-muted first-letter:uppercase">{t("balance.settled")}</p>
+        ) : (
+          mine.map(([cur, v]) => (
+            <p key={cur} className="flex items-center justify-between px-4 py-3.5">
+              <span className={cn("font-semibold first-letter:uppercase", v > 0 ? "text-owed-700" : "text-owe-600")}>
+                {t(v > 0 ? "balance.getBack" : "balance.owe")}
+              </span>
+              <Money minor={v} currency={cur} tone="auto" className="text-xl font-extrabold" />
+            </p>
+          ))
+        )}
+      </Card>
+
+      {entries.length === 0 ? (
+        <EmptyState
+          title={t("group.noExpenses")}
+          text={t("group.noExpensesText")}
+          action={
+            <button
+              type="button"
+              onClick={() => setPeopleOpen(true)}
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-line bg-surface px-6 font-bold text-brand-800 hover:border-brand-300"
+            >
+              <UserPlusIcon size={18} weight="bold" />
+              {t("group.addPerson")}
+            </button>
+          }
+        />
+      ) : (
+        <>
+          <div className="mt-5">
+            <Segmented
+              label={group.name}
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "expenses", label: t("group.expenses") },
+                { value: "balances", label: t("group.balances") },
+              ]}
+            />
+          </div>
+
+          {tab === "expenses" ? (
+            [...months].map(([month, items]) => (
+              <section key={month} className="mt-5">
+                <h2 className="mb-2 px-1 text-sm font-bold text-muted">{formatMonth(`${month}-01`, i18n.language)}</h2>
+                <Card className="overflow-hidden">
+                  <ul className="divide-y divide-line">
+                    {items.map((entry) =>
+                      entry.kind === "expense" ? (
+                        <ExpenseRow key={entry.item.id} e={entry.item} group={group} />
+                      ) : (
+                        <PaymentRow key={entry.item.id} p={entry.item} group={group} />
+                      ),
+                    )}
+                  </ul>
+                </Card>
+              </section>
+            ))
+          ) : (
+            <>
+              <Card className="mt-5 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1">
+                    <p className="font-bold">{t("group.simplify")}</p>
+                    <p className="mt-0.5 text-sm text-muted">{t("group.simplifyHelp")}</p>
+                  </div>
+                  <Switch checked={simplify} onChange={(v) => update.mutate({ simplify: v })} label={t("group.simplify")} />
+                </div>
+                {simplify && totalRaw > totalTransfers && (
+                  <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-saffron-100 px-3 py-1 text-xs font-bold text-saffron-700">
+                    <SparkleIcon size={14} weight="fill" />
+                    {t("group.simplifySaved", { before: totalRaw, count: totalTransfers })}
+                  </p>
+                )}
+                <div className="mt-3 empty:hidden">
+                  <ErrorNote error={update.error} />
+                </div>
+              </Card>
+
+              {totalTransfers === 0 ? (
+                <p className="mt-8 text-center text-muted">{t("group.allSettled")}</p>
+              ) : (
+                currencies
+                  .filter((cur) => ledger.transfers[cur]!.length > 0)
+                  .map((cur) => (
+                    <section key={cur} className="mt-5">
+                      <h2 className="mb-2 px-1 text-sm font-bold text-muted">
+                        {t("group.suggested")} · {cur}
+                      </h2>
+                      <Card className="overflow-hidden">
+                        <ul className="divide-y divide-line">
+                          {ledger.transfers[cur]!.map((tr) => (
+                            <li key={`${tr.from}-${tr.to}`} className="flex items-center gap-3 px-4 py-3">
+                              <span className="flex min-w-0 flex-1 items-center gap-2">
+                                <Avatar id={tr.from} name={memberById.get(tr.from)?.name ?? "?"} size="sm" />
+                                <span className="truncate font-semibold">{name(tr.from)}</span>
+                                <ArrowRightIcon size={14} weight="bold" className="shrink-0 text-muted" aria-label={t("group.pays")} />
+                                <Avatar id={tr.to} name={memberById.get(tr.to)?.name ?? "?"} size="sm" />
+                                <span className="truncate font-semibold">{name(tr.to)}</span>
+                              </span>
+                              <span className="flex flex-col items-end gap-1">
+                                <Money
+                                  minor={tr.amount}
+                                  currency={cur}
+                                  tone={tr.to === group.myMemberId ? "owed" : tr.from === group.myMemberId ? "owe" : undefined}
+                                  className="font-bold"
+                                />
+                                <Link
+                                  to={`/groups/${group.id}/settle?from=${tr.from}&to=${tr.to}&amount=${tr.amount}&currency=${cur}`}
+                                  className="rounded-full bg-brand-800 px-3 py-1 text-xs font-bold text-white hover:bg-brand-700"
+                                >
+                                  {t("group.settle")}
+                                </Link>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                    </section>
+                  ))
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      <PeopleSheet group={group} open={peopleOpen} onClose={() => setPeopleOpen(false)} />
+    </Screen>
+  );
+}
+
+/** Loads a group for a screen, handling the loading, missing and failed states. */
+export function GroupLoader({ back, children }: { back: string; children: (group: Group) => React.ReactNode }) {
+  const { id } = useParams();
+  const group = useGroup(id);
+  if (group.data) return children(group.data);
+  if (group.error instanceof ApiError && group.error.status === 404) return <Navigate to="/groups" replace />;
+  return (
+    <Screen back={back}>
+      {group.isError ? <LoadError error={group.error} onRetry={() => void group.refetch()} /> : <Loading />}
+    </Screen>
+  );
+}
+
+export function GroupDetail() {
+  return <GroupLoader back="/groups">{(group) => <GroupView key={group.id} group={group} />}</GroupLoader>;
+}

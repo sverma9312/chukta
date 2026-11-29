@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chukta",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // Serve the React app for every non-API path so client-side routes work.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chukta",
+      "database_id": "52357935-ee22-4bc9-b292-8120819a174b",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [{ "pattern": "chukta.nextai-apps.com", "custom_domain": true }],
+  "triggers": {
+    // 02:30 UTC = 08:00 IST: send the daily digest of queued notifications.
+    "crons": ["30 2 * * *"]
+  },
+  "vars": {
+    "APP_URL": "https://chukta.nextai-apps.com",
+    "EMAIL_FROM": "Chukta <hello@chukta.nextai-apps.com>"
+  },
+  // Secrets, set with `wrangler secret put` (or in .dev.vars locally):
+  //   GOOGLE_CLIENT_ID  Google OAuth client ID; enables Google sign-in.
+  //   RESEND_API_KEY    Resend API key; enables email codes and notifications.
+  "observability": { "enabled": true }
+}

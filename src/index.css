@@ -1,0 +1,69 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/noto-sans-devanagari";
+
+/*
+ * Chukta design tokens.
+ * brand: deep indigo, the primary colour.
+ * saffron: warm accent, used sparingly (logo tick, highlights).
+ * owed: teal for money coming to you. owe: coral for money you owe.
+ * Every text/background pairing used in the UI passes WCAG AA (4.5:1).
+ */
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui,
+    sans-serif;
+
+  --color-canvas: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-line: #e7e5df;
+  --color-ink: #16152b;
+  --color-muted: #6b6a7a;
+
+  --color-brand-50: #eff0fe;
+  --color-brand-100: #e1e2fc;
+  --color-brand-200: #c9c8f0;
+  --color-brand-300: #a3a2e6;
+  --color-brand-400: #7877d6;
+  --color-brand-500: #5554c6;
+  --color-brand-600: #3e3db3;
+  --color-brand-700: #343295;
+  --color-brand-800: #2b2a7a;
+  --color-brand-900: #1f1e57;
+  --color-brand-950: #141339;
+
+  --color-saffron-100: #fdedd2;
+  --color-saffron-400: #f4a93b;
+  --color-saffron-700: #9a5a0c;
+
+  --color-owed-50: #e8f6f3;
+  --color-owed-300: #7fe0d0;
+  --color-owed-700: #0e7c70;
+
+  --color-owe-50: #fdefec;
+  --color-owe-300: #ffae9f;
+  --color-owe-600: #c2412f;
+
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(22 21 43 / 0.04), 0 1px 1px rgb(22 21 43 / 0.03);
+  --shadow-float: 0 10px 30px -8px rgb(43 42 122 / 0.45);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  /* Devanagari needs a little more line height to fit matras. */
+  :lang(hi) body {
+    line-height: 1.6;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
