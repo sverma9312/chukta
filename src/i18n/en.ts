@@ -168,6 +168,7 @@ const en = {
     description: "What was it for?",
     descriptionPlaceholder: "e.g. Dinner at the beach shack",
     group: "Group",
+    splitWithLabel: "Split with",
     date: "Date",
     paidBy: "Who paid?",
     splitHow: "How should it be split?",

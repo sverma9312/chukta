@@ -170,6 +170,7 @@ const hi: Messages = {
     description: "किस चीज़ का खर्च?",
     descriptionPlaceholder: "जैसे, बीच शैक पर डिनर",
     group: "ग्रुप",
+    splitWithLabel: "किसके साथ बाँटें",
     date: "तारीख़",
     paidBy: "किसने भुगतान किया?",
     splitHow: "कैसे बाँटें?",

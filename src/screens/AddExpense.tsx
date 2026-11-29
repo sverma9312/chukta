@@ -244,7 +244,10 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <Field label={t("expense.group")} htmlFor="group">
+          <Field
+            label={group.type === "couple" || group.type === "other" ? t("expense.splitWithLabel") : t("expense.group")}
+            htmlFor="group"
+          >
             <select
               id="group"
               value={group.id}
@@ -586,8 +589,8 @@ export function NewExpenseRedirect() {
             </button>
 
             <div>
-              <p className="mb-2 text-xs font-semibold text-muted">{t("groups.currencyLabel")}</p>
-              <CurrencyPicker value={currency} onChange={setCurrency} variant="row" label={t("groups.currencyLabel")} />
+              <p className="mb-2 text-xs font-semibold text-muted">{t("expense.currency")}</p>
+              <CurrencyPicker value={currency} onChange={setCurrency} variant="row" label={t("expense.currency")} />
             </div>
           </Card>
 
