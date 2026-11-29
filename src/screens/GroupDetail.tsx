@@ -144,6 +144,7 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
   const friendsQuery = useFriends();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [justAdded, setJustAdded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -173,6 +174,8 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
         onSuccess: () => {
           setName("");
           setEmail("");
+          setJustAdded(true);
+          setTimeout(() => setJustAdded(false), 2500);
         },
       },
     );
@@ -254,6 +257,7 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
                     onClick={() => {
                       setName(f.name);
                       setEmail(f.email ?? "");
+                      setJustAdded(false);
                     }}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800 transition active:scale-95 dark:hover:bg-brand-900/30 dark:hover:text-brand-300"
                   >
@@ -270,7 +274,10 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
             aria-label={t("group.personName")}
             placeholder={t("group.personName")}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setJustAdded(false);
+            }}
             className={inputClass}
           />
           <input
@@ -278,18 +285,37 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
             aria-label={t("group.personEmail")}
             placeholder={t("group.personEmail")}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setJustAdded(false);
+            }}
             className={inputClass}
           />
           <p className="px-1 text-xs text-muted">{t("group.personEmailHelp")}</p>
           <ErrorNote error={add.error} />
           <button
             type="submit"
-            disabled={name.trim() === "" || add.isPending}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-800 text-sm font-bold text-white hover:bg-brand-700 disabled:bg-brand-200"
+            disabled={!name.trim() || add.isPending}
+            className={cn(
+              "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition",
+              justAdded
+                ? "bg-owed-600 text-white shadow-sm"
+                : "bg-brand-800 text-white hover:bg-brand-700 disabled:bg-brand-200 dark:disabled:bg-brand-900/40 dark:disabled:text-brand-300/40",
+            )}
           >
-            <UserPlusIcon size={18} weight="bold" />
-            {t("group.add")}
+            {justAdded ? (
+              <>
+                <CheckIcon size={18} weight="bold" />
+                {t("group.added")}
+              </>
+            ) : add.isPending ? (
+              t("common.saving")
+            ) : (
+              <>
+                <UserPlusIcon size={18} weight="bold" />
+                {t("group.add")}
+              </>
+            )}
           </button>
         </form>
       </Card>

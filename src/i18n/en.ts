@@ -155,6 +155,7 @@ const en = {
     personEmail: "Email (optional)",
     personEmailHelp: "If they sign in with this email, the group appears for them automatically.",
     add: "Add",
+    added: "Added",
     inviteLink: "Invite link",
     inviteHelp: "Anyone with this link can join the group.",
     copyLink: "Copy link",
