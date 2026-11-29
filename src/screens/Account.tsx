@@ -86,30 +86,6 @@ export function Account() {
         />
       </Card>
 
-      <SectionTitle>{t("account.asSeenInGroups")}</SectionTitle>
-      <Card className="divide-y divide-line overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3">
-          <Avatar id={me.id} name={me.name} avatar={me.avatar} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="font-bold text-ink">
-              {me.name} <span className="text-xs font-normal text-muted">({t("common.you")})</span>
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 px-4 py-3 opacity-80">
-          <Avatar id="friend-abhishek" name="Abhishek" avatar="🐼:#065f46" size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-ink">Abhishek</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 px-4 py-3 opacity-80">
-          <Avatar id="friend-pratyush" name="Pratyush" avatar="🦄:#881337" size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-ink">Pratyush</p>
-          </div>
-        </div>
-      </Card>
-
       <SectionTitle>{t("account.theme")}</SectionTitle>
       <Card className="p-2">
         <Segmented
