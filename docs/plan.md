@@ -89,7 +89,7 @@ chukta/
 | Email notifications | In the MVP |
 | Name | Chukta, also used as the in-app header (changed from "Chukta Karo" on review) |
 | Languages | English and Hindi |
-| Dark mode | Second phase |
+| Dark mode | Completed (light, dark, and system with 1-tap header toggle and account setting) |
 | Email limit | Notifications above the daily threshold are batched into one digest per person |
 | Phase 1 design | Approved as built |
 
@@ -98,14 +98,19 @@ chukta/
 - Android app on the Play Store, as a Trusted Web Activity wrapper around the PWA (one-time $25 developer fee)
 - Phone number OTP login (SMS has a per-message cost)
 - UPI pay links in Settle up (`upi://pay?...`)
-- Dark mode
 - Currency conversion between balances
 - CSV export, recurring expenses and push notifications
 
-## 9. Not in this build yet
+## 9. Implemented ahead of schedule
 
-- **Several payers on one expense.** The database and API support it; the form lets you pick one payer.
-- **1:1 expenses outside a group.** Use a two-person group for now.
+- **Multiple payers on one expense.** Enter multiple contributions under "Who paid?" (`[ 👥 Multiple ]`) with live calculation, validation, and debt simplification.
+- **Direct 1:1 friend / quick split.** Add one-time expenses with 1 or multiple friends without creating a formal group first.
+- **Group deletion for all members.** Any group member can manage and delete groups directly on the group page.
+- **Activity log with Undo / Revert.** Deleted groups, expenses, and payments are logged in Activity with a 1-tap `[ ↩ Revert ]` action.
+- **Dark mode theme.** Full dark mode across all screens, zero-flash loading, system auto-detection, header quick toggle, and Account theme selector.
+
+## 10. Not in this build yet
+
 - **Leaving a group, renaming a group, and removing someone who has joined.** Only seats nobody has claimed, with no expenses or payments, can be removed.
 - **Offline use.** The app installs to the home screen but needs a connection.
 - **Per-device rate limits on login codes.** Codes are limited per email address (one every 30 seconds, five tries each), not per device.

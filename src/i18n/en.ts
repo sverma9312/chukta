@@ -270,6 +270,7 @@ const en = {
     name: "Your name",
     language: "Language",
     currency: "Default currency",
+    theme: "Theme",
     notifications: "Email notifications",
     notif: {
       group: "When I'm added to a group",
@@ -278,6 +279,14 @@ const en = {
     },
     signOut: "Sign out",
     free: "Chukta is free for everyone.",
+  },
+  theme: {
+    label: "Theme",
+    light: "Light",
+    dark: "Dark",
+    system: "System",
+    switchToDark: "Switch to dark mode",
+    switchToLight: "Switch to light mode",
   },
 };
 

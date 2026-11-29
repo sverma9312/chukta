@@ -2,11 +2,12 @@ import { SignOutIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "../components/Avatar";
-import { Switch, inputClass } from "../components/controls";
+import { Segmented, Switch, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
 import { Card, Screen, SectionTitle } from "../components/Screen";
 import { useSignOut, useUpdateMe, useUser } from "../lib/queries";
+import { useTheme } from "../lib/theme";
 
 const NOTIFICATIONS = [
   { key: "group", field: "notifyGroup" },
@@ -17,6 +18,7 @@ const NOTIFICATIONS = [
 export function Account() {
   const { t } = useTranslation();
   const me = useUser();
+  const { preference, setTheme } = useTheme();
   const update = useUpdateMe();
   const signOut = useSignOut();
   const [name, setName] = useState(me.name);
@@ -60,6 +62,20 @@ export function Account() {
           onChange={(currency) => update.mutate({ currency })}
           variant="row"
           label={t("account.currency")}
+        />
+      </Card>
+
+      <SectionTitle>{t("account.theme")}</SectionTitle>
+      <Card className="p-2">
+        <Segmented
+          label={t("account.theme")}
+          value={preference}
+          onChange={setTheme}
+          options={[
+            { value: "light", label: t("theme.light") },
+            { value: "dark", label: t("theme.dark") },
+            { value: "system", label: t("theme.system") },
+          ]}
         />
       </Card>
 

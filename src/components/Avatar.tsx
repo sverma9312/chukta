@@ -6,8 +6,8 @@ const TONES = [
   "bg-saffron-100 text-saffron-700",
   "bg-owed-50 text-owed-700",
   "bg-owe-50 text-owe-600",
-  "bg-[#ece6f6] text-[#553585]",
-  "bg-[#e4edf4] text-[#2a5170]",
+  "bg-[#ece6f6] text-[#553585] dark:bg-[#34244a] dark:text-[#c4a9eb]",
+  "bg-[#e4edf4] text-[#2a5170] dark:bg-[#1a3449] dark:text-[#9bc2e3]",
 ];
 
 function tone(id: string): string {

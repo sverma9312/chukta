@@ -2,6 +2,8 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/noto-sans-devanagari";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Chukta design tokens.
  * brand: deep indigo, the primary colour.
@@ -53,8 +55,46 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-ink antialiased transition-colors duration-150;
   }
+
+  html.dark {
+    color-scheme: dark;
+
+    --color-canvas: #0f0e17;
+    --color-surface: #181724;
+    --color-line: #28263a;
+    --color-ink: #f4f3fb;
+    --color-muted: #9d99b2;
+
+    --color-brand-50: #222045;
+    --color-brand-100: #2d2a5a;
+    --color-brand-200: #3d3978;
+    --color-brand-300: #544ea8;
+    --color-brand-400: #706ad4;
+    --color-brand-500: #8680e0;
+    --color-brand-600: #6b66dd;
+    --color-brand-700: #7b76e5;
+    --color-brand-800: #5e57e3;
+    --color-brand-900: #837ef2;
+    --color-brand-950: #c5c2fc;
+
+    --color-saffron-100: #35250f;
+    --color-saffron-400: #fbbf24;
+    --color-saffron-700: #f59e0b;
+
+    --color-owed-50: #0c2821;
+    --color-owed-300: #2dd4bf;
+    --color-owed-700: #2dd4bf;
+
+    --color-owe-50: #301616;
+    --color-owe-300: #f87171;
+    --color-owe-600: #f87171;
+
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-float: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
+  }
+
   /* Devanagari needs a little more line height to fit matras. */
   :lang(hi) body {
     line-height: 1.6;

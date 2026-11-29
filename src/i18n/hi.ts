@@ -271,6 +271,7 @@ const hi: Messages = {
     name: "आपका नाम",
     language: "भाषा",
     currency: "डिफ़ॉल्ट मुद्रा",
+    theme: "थीम",
     notifications: "ईमेल सूचनाएँ",
     notif: {
       group: "जब मुझे किसी ग्रुप में जोड़ा जाए",
@@ -279,6 +280,14 @@ const hi: Messages = {
     },
     signOut: "साइन आउट",
     free: "चुकता सभी के लिए मुफ़्त है।",
+  },
+  theme: {
+    label: "थीम",
+    light: "लाइट",
+    dark: "डार्क",
+    system: "सिस्टम",
+    switchToDark: "डार्क मोड चालू करें",
+    switchToLight: "लाइट मोड चालू करें",
   },
 };
 

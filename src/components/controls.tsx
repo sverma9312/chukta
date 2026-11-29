@@ -51,7 +51,7 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors",
-        checked ? "bg-brand-800" : "bg-[#cfcdc6]",
+        checked ? "bg-brand-800" : "bg-line",
       )}
     >
       <span
