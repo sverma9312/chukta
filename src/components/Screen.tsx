@@ -13,7 +13,6 @@ import { Link, NavLink, useNavigate } from "react-router";
 import { cn } from "../lib/format";
 import { LanguageToggle } from "./LanguageToggle";
 import { LogoMark } from "./Logo";
-import { ThemeToggle } from "./ThemeToggle";
 
 const TABS: { to: string; key: "home" | "groups" | "activity" | "account"; icon: Icon }[] = [
   { to: "/", key: "home", icon: HouseIcon },
@@ -63,10 +62,7 @@ export function Screen({
             <LogoMark size={32} />
           )}
           <p className="flex-1 text-lg font-extrabold tracking-tight text-brand-900">{t("app.name")}</p>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <LanguageToggle />
-          </div>
+          <LanguageToggle />
         </div>
       </header>
 

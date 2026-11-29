@@ -9,7 +9,6 @@ import { ErrorNote, Loading } from "../components/feedback";
 import { LanguageToggle } from "../components/LanguageToggle";
 import { LogoMark } from "../components/Logo";
 import { PrimaryButton } from "../components/Screen";
-import { ThemeToggle } from "../components/ThemeToggle";
 import { api } from "../lib/api";
 import { signedIn, useConfig, useMe } from "../lib/queries";
 
@@ -175,8 +174,7 @@ export function Login() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="mx-auto flex w-full max-w-sm items-center justify-end gap-2 px-5 pt-4">
-        <ThemeToggle />
+      <div className="mx-auto flex w-full max-w-sm justify-end px-5 pt-4">
         <LanguageToggle />
       </div>
 
