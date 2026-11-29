@@ -369,6 +369,24 @@ function GroupView({ group }: { group: Group }) {
   const deleteGroup = useDeleteGroup(group.id);
   const [tab, setTab] = useState<"expenses" | "balances">("expenses");
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [groupName, setGroupName] = useState(group.name);
+
+  const handleSaveGroupName = (e?: FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = groupName.trim();
+    if (!trimmed || trimmed === group.name) {
+      setGroupName(group.name);
+      setIsEditingName(false);
+      return;
+    }
+    update.mutate(
+      { name: trimmed },
+      {
+        onSuccess: () => setIsEditingName(false),
+      },
+    );
+  };
 
   const handleDeleteGroup = () => {
     if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
@@ -424,8 +442,62 @@ function GroupView({ group }: { group: Group }) {
       <div className="flex items-start gap-4 px-1">
         <GroupIcon type={group.type} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+          <div className="flex items-center justify-between gap-2">
+            {isEditingName ? (
+              <form onSubmit={handleSaveGroupName} className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setGroupName(group.name);
+                      setIsEditingName(false);
+                    }
+                  }}
+                  className="min-w-0 flex-1 rounded-xl border border-brand-500 bg-surface px-2.5 py-1 text-xl font-extrabold text-ink shadow-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  disabled={update.isPending || !groupName.trim()}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-800 text-white hover:bg-brand-700 disabled:opacity-50 transition"
+                  title={t("common.save")}
+                  aria-label={t("common.save")}
+                >
+                  <CheckIcon size={16} weight="bold" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupName(group.name);
+                    setIsEditingName(false);
+                  }}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas transition"
+                  title={t("common.cancel")}
+                  aria-label={t("common.cancel")}
+                >
+                  <XIcon size={16} weight="bold" />
+                </button>
+              </form>
+            ) : (
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupName(group.name);
+                    setIsEditingName(true);
+                  }}
+                  aria-label={t("group.editName")}
+                  title={t("group.editName")}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink transition"
+                >
+                  <PencilSimpleIcon size={16} />
+                </button>
+              </div>
+            )}
             <button
               type="button"
               aria-label={t("group.deleteGroup")}

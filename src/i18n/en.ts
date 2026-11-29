@@ -133,6 +133,7 @@ const en = {
     settleUp: "Settle up",
     totalSpending: "Total group spending",
     yourBalance: "Your balance",
+    editName: "Edit group name",
     youOweTo: "You owe to {{name}}",
     settleHelp: "Record a payment to settle balances",
     editPerson: "Edit person",
@@ -284,6 +285,7 @@ const en = {
   account: {
     title: "Account",
     name: "Your name",
+    editName: "Edit name",
     language: "Language",
     currency: "Default currency",
     theme: "Theme",

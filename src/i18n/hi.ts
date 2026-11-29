@@ -135,6 +135,7 @@ const hi: Messages = {
     settleUp: "हिसाब चुकता करें",
     totalSpending: "कुल ग्रुप खर्च",
     yourBalance: "आपका बैलेंस",
+    editName: "ग्रुप का नाम बदलें",
     youOweTo: "{{name}} को देना है",
     settleHelp: "हिसाब बराबर करने के लिए भुगतान दर्ज करें",
     editPerson: "जानकारी बदलें",
@@ -285,6 +286,7 @@ const hi: Messages = {
   account: {
     title: "खाता",
     name: "आपका नाम",
+    editName: "नाम बदलें",
     language: "भाषा",
     currency: "डिफ़ॉल्ट मुद्रा",
     theme: "थीम",

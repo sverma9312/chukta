@@ -1,9 +1,9 @@
-import { PencilSimpleIcon, SignOutIcon } from "@phosphor-icons/react";
+import { CheckIcon, PencilSimpleIcon, SignOutIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
-import { Segmented, Switch, inputClass } from "../components/controls";
+import { Segmented, Switch } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
 import { Card, Screen, SectionTitle } from "../components/Screen";
@@ -22,13 +22,18 @@ export function Account() {
   const { preference, setTheme } = useTheme();
   const update = useUpdateMe();
   const signOut = useSignOut();
+  const [isEditingName, setIsEditingName] = useState(false);
   const [name, setName] = useState(me.name);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   const saveName = () => {
     const next = name.trim();
-    if (next && next !== me.name) update.mutate({ name: next });
-    else setName(me.name);
+    if (next && next !== me.name) {
+      update.mutate({ name: next }, { onSuccess: () => setIsEditingName(false) });
+    } else {
+      setName(me.name);
+      setIsEditingName(false);
+    }
   };
 
   return (
@@ -48,19 +53,71 @@ export function Account() {
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <label htmlFor="name" className="sr-only">
-            {t("account.name")}
-          </label>
-          <input
-            id="name"
-            maxLength={80}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={saveName}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className={inputClass}
-          />
-          <div className="mt-1 flex items-center justify-between gap-2 px-1">
+          {isEditingName ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveName();
+              }}
+              className="flex items-center gap-1.5"
+            >
+              <label htmlFor="name" className="sr-only">
+                {t("account.name")}
+              </label>
+              <input
+                id="name"
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setName(me.name);
+                    setIsEditingName(false);
+                  }
+                }}
+                className="min-w-0 flex-1 rounded-xl border border-brand-500 bg-surface px-3 py-1.5 text-base font-bold text-ink shadow-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={update.isPending || !name.trim()}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-800 text-white hover:bg-brand-700 disabled:opacity-50 transition"
+                title={t("common.save")}
+                aria-label={t("common.save")}
+              >
+                <CheckIcon size={16} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setName(me.name);
+                  setIsEditingName(false);
+                }}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas transition"
+                title={t("common.cancel")}
+                aria-label={t("common.cancel")}
+              >
+                <XIcon size={16} weight="bold" />
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-2">
+              <p className="truncate text-lg font-bold text-ink">{me.name}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setName(me.name);
+                  setIsEditingName(true);
+                }}
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink transition"
+                title={t("account.editName")}
+                aria-label={t("account.editName")}
+              >
+                <PencilSimpleIcon size={14} />
+              </button>
+            </div>
+          )}
+          <div className="mt-1 flex items-center justify-between gap-2 px-0.5">
             <p className="truncate text-xs text-muted">{me.email}</p>
             <button
               type="button"
