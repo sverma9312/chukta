@@ -50,39 +50,79 @@ function loadGoogleScript(): Promise<void> {
 function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (credential: string) => void }) {
   const { i18n } = useTranslation();
   const { isDark } = useTheme();
-  const holder = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const enHolder = useRef<HTMLDivElement>(null);
+  const hiHolder = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
   callback.current = onCredential;
 
   useEffect(() => {
     let cancelled = false;
     void loadGoogleScript().then(() => {
-      const el = holder.current;
-      if (cancelled || !el || !window.google) return;
-      window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => callback.current(r.credential) });
-      el.replaceChildren();
-      window.google.accounts.id.renderButton(el, {
-        type: "standard",
-        theme: isDark ? "filled_black" : "outline",
-        size: "large",
-        shape: "pill",
-        text: "continue_with",
-        logo_alignment: "center",
-        width: Math.min(el.offsetWidth, 400),
-        locale: i18n.language,
+      if (cancelled || !window.google) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (r) => callback.current(r.credential),
       });
+
+      const width = Math.min(containerRef.current?.offsetWidth || 340, 400);
+
+      // Pre-render English button
+      if (enHolder.current) {
+        enHolder.current.replaceChildren();
+        window.google.accounts.id.renderButton(enHolder.current, {
+          type: "standard",
+          theme: isDark ? "filled_black" : "outline",
+          size: "large",
+          shape: "pill",
+          text: "continue_with",
+          logo_alignment: "center",
+          width,
+          locale: "en",
+        });
+      }
+
+      // Pre-render Hindi button
+      if (hiHolder.current) {
+        hiHolder.current.replaceChildren();
+        window.google.accounts.id.renderButton(hiHolder.current, {
+          type: "standard",
+          theme: isDark ? "filled_black" : "outline",
+          size: "large",
+          shape: "pill",
+          text: "continue_with",
+          logo_alignment: "center",
+          width,
+          locale: "hi",
+        });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [clientId, i18n.language, isDark]);
+  }, [clientId, isDark]);
+
+  const isHindi = i18n.language === "hi";
 
   return (
     <div
-      ref={holder}
+      ref={containerRef}
       style={{ colorScheme: "light" }}
-      className="google-signin-wrapper flex h-[40px] items-center justify-center overflow-hidden [color-scheme:light]"
-    />
+      className="relative flex h-[40px] w-full items-center justify-center overflow-hidden [color-scheme:light]"
+    >
+      <div
+        ref={enHolder}
+        className={`google-signin-wrapper absolute inset-0 flex h-[40px] items-center justify-center transition-opacity duration-150 ${
+          !isHindi ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+      />
+      <div
+        ref={hiHolder}
+        className={`google-signin-wrapper absolute inset-0 flex h-[40px] items-center justify-center transition-opacity duration-150 ${
+          isHindi ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+      />
+    </div>
   );
 }
 
