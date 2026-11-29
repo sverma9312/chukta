@@ -80,7 +80,8 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
   return (
     <div
       ref={holder}
-      className="google-signin-wrapper flex min-h-11 justify-center overflow-hidden rounded-full [&_iframe]:rounded-full [&_iframe]:overflow-hidden"
+      style={{ colorScheme: "light" }}
+      className="google-signin-wrapper flex h-[40px] items-center justify-center overflow-hidden [color-scheme:light]"
     />
   );
 }

@@ -108,10 +108,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Ensure Google Identity Services button iframe has smooth rounded pill edges and no white background leaks in dark mode */
-.google-signin-wrapper,
+/* Prevent WebKit/Safari iframe canvas background leak for Google Identity Services */
 .google-signin-wrapper iframe {
-  border-radius: 9999px !important;
-  overflow: hidden !important;
   background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
 }
