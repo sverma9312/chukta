@@ -444,22 +444,19 @@ function GroupView({ group }: { group: Group }) {
   const inviteLink = `${location.origin}/join/${group.inviteToken}`;
   const shareText = t("group.shareText", { group: group.name });
 
-  const handleShare = () => {
-    if ("share" in navigator) {
-      navigator.share({ text: shareText, url: inviteLink }).catch(() => undefined);
-    } else {
-      void navigator.clipboard.writeText(inviteLink).then(() => {
-        setCopiedLink(true);
-        setTimeout(() => setCopiedLink(false), 2000);
-      });
-    }
-  };
-
   const handleCopyLink = () => {
     void navigator.clipboard.writeText(inviteLink).then(() => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     });
+  };
+
+  const handleShare = () => {
+    if ("share" in navigator) {
+      navigator.share({ text: shareText, url: inviteLink }).catch(() => undefined);
+    } else {
+      handleCopyLink();
+    }
   };
 
   const handleSaveGroupName = (e?: FormEvent) => {
