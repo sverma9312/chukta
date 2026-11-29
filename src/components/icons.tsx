@@ -59,14 +59,17 @@ export function GroupIcon({ type, size = "md" }: { type: GroupType; size?: "md" 
   );
 }
 
-export function CategoryIcon({ category }: { category: Category }) {
+export function CategoryIcon({ category, size = "md" }: { category: Category; size?: "md" | "lg" }) {
   const Glyph = CATEGORY_ICONS[category];
   return (
     <span
       aria-hidden="true"
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas text-brand-700"
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-xl border border-line bg-canvas text-brand-700 dark:border-line/60 dark:bg-surface dark:text-brand-300",
+        size === "lg" ? "size-14 rounded-2xl" : "size-10 rounded-xl",
+      )}
     >
-      <Glyph size={20} weight="duotone" />
+      <Glyph size={size === "lg" ? 28 : 20} weight="duotone" />
     </span>
   );
 }

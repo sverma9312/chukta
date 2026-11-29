@@ -27,6 +27,8 @@ const en = {
     saving: "Saving...",
     edit: "Edit",
     done: "Done",
+    delete: "Delete",
+    deleteConfirm: "Delete “{{what}}”?",
   },
   errors: {
     generic: "Something went wrong. Please try again.",

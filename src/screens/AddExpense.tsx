@@ -692,7 +692,7 @@ export function NewExpenseRedirect() {
 
       const { id: groupId } = await createGroup.mutateAsync({
         name: groupName,
-        type: validFriends.length === 1 ? "couple" : "other",
+        type: "other",
         currency,
       });
 

@@ -348,14 +348,20 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
         type="button"
         disabled={deleteGroup.isPending}
         onClick={() => {
-          if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
+          const isIndividual = group.members.length === 2 && (group.type === "other" || group.type === "couple");
+          const confirmMsg = isIndividual
+            ? t("common.deleteConfirm", { what: group.name })
+            : t("group.deleteGroupConfirm", { group: group.name });
+          if (window.confirm(confirmMsg)) {
             deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
           }
         }}
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-owe-600 hover:bg-owe-50"
       >
         <TrashIcon size={18} weight="bold" />
-        {t("group.deleteGroup")}
+        {group.members.length === 2 && (group.type === "other" || group.type === "couple")
+          ? t("common.delete")
+          : t("group.deleteGroup")}
       </button>
     </Sheet>
   );
@@ -388,8 +394,14 @@ function GroupView({ group }: { group: Group }) {
     );
   };
 
+  const isIndividual = group.members.length === 2 && (group.type === "other" || group.type === "couple");
+  const primaryCategory = group.expenses[0]?.category;
+
   const handleDeleteGroup = () => {
-    if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
+    const confirmMsg = isIndividual
+      ? t("common.deleteConfirm", { what: group.name })
+      : t("group.deleteGroupConfirm", { group: group.name });
+    if (window.confirm(confirmMsg)) {
       deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
     }
   };
@@ -440,7 +452,11 @@ function GroupView({ group }: { group: Group }) {
   return (
     <Screen back="/groups" tabs addExpenseFor={group.id}>
       <div className="flex items-start gap-4 px-1">
-        <GroupIcon type={group.type} size="lg" />
+        {isIndividual && primaryCategory ? (
+          <CategoryIcon category={primaryCategory} size="lg" />
+        ) : (
+          <GroupIcon type={group.type} size="lg" />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             {isEditingName ? (
@@ -500,8 +516,8 @@ function GroupView({ group }: { group: Group }) {
             )}
             <button
               type="button"
-              aria-label={t("group.deleteGroup")}
-              title={t("group.deleteGroup")}
+              aria-label={isIndividual ? t("common.delete") : t("group.deleteGroup")}
+              title={isIndividual ? t("common.delete") : t("group.deleteGroup")}
               disabled={deleteGroup.isPending}
               onClick={handleDeleteGroup}
               className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600 transition"
@@ -510,7 +526,21 @@ function GroupView({ group }: { group: Group }) {
             </button>
           </div>
           <p className="text-sm text-muted">
-            {t(`groups.types.${group.type}`)} · {t("common.members", { count: group.members.length })} · {group.currency}
+            {isIndividual ? (
+              primaryCategory ? (
+                <>
+                  {t(`categories.${primaryCategory}`)} · {group.currency}
+                </>
+              ) : (
+                <>
+                  {t("common.members", { count: 2 })} · {group.currency}
+                </>
+              )
+            ) : (
+              <>
+                {t(`groups.types.${group.type}`)} · {t("common.members", { count: group.members.length })} · {group.currency}
+              </>
+            )}
           </p>
           {dateRange && (
             <p className="mt-0.5 text-xs font-semibold text-brand-800">
@@ -717,7 +747,7 @@ function GroupView({ group }: { group: Group }) {
           className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-owe-600 hover:bg-owe-50 transition"
         >
           <TrashIcon size={16} weight="bold" />
-          {t("group.deleteGroup")}
+          {isIndividual ? t("common.delete") : t("group.deleteGroup")}
         </button>
       </div>
 

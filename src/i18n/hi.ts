@@ -29,6 +29,8 @@ const hi: Messages = {
     saving: "सहेजा जा रहा है...",
     edit: "बदलें",
     done: "हो गया",
+    delete: "हटाएँ",
+    deleteConfirm: "“{{what}}” हटाएँ?",
   },
   errors: {
     generic: "कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।",
