@@ -1,7 +1,7 @@
-import { CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { CaretRightIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { formatMoney, minorDigits, parseAmount } from "../../shared/money";
 import { exactSplitIsValid, splitByPercent, splitByWeights, splitEqual } from "../../shared/split";
 import { CATEGORIES, type Category, type Expense, type GroupDetail, type SplitMode } from "../../shared/types";
@@ -9,10 +9,11 @@ import { Avatar } from "../components/Avatar";
 import { Chip, Field, Segmented, inputBase, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote, Loading } from "../components/feedback";
-import { CATEGORY_ICONS } from "../components/icons";
+import { CATEGORY_ICONS, GroupIcon } from "../components/icons";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
+import { api } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
-import { useDeleteExpense, useGroups, useSaveExpense } from "../lib/queries";
+import { useCreateGroup, useDeleteExpense, useGroups, useSaveExpense, useUser } from "../lib/queries";
 import { GroupLoader, useMemberName } from "./GroupDetail";
 
 interface Status {
@@ -249,7 +250,13 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
               value={group.id}
               // Moving an existing expense between groups isn't supported.
               disabled={Boolean(expense)}
-              onChange={(e) => navigate(`/groups/${e.target.value}/expenses/new`, { replace: true })}
+              onChange={(e) => {
+                if (e.target.value === "__new_friend__") {
+                  navigate("/expense/new?tab=friend");
+                } else {
+                  navigate(`/groups/${e.target.value}/expenses/new`, { replace: true });
+                }
+              }}
               className={cn(inputClass, "disabled:text-muted")}
             >
               {(groups.data ?? [group]).map((g) => (
@@ -257,6 +264,7 @@ function ExpenseForm({ group, expense }: { group: GroupDetail; expense?: Expense
                   {g.name}
                 </option>
               ))}
+              {!expense && <option value="__new_friend__">+ {t("expense.splitWithFriend")}</option>}
             </select>
           </Field>
           <Field label={t("expense.date")} htmlFor="date">
@@ -395,10 +403,206 @@ export function ExpenseScreen() {
   );
 }
 
-/** /expense/new, from the Home button: start in the most recent group. */
+/** /expense/new: Choose between adding in an existing group or splitting with a friend / quick split */
 export function NewExpenseRedirect() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const me = useUser();
   const groups = useGroups();
+  const createGroup = useCreateGroup();
+
+  const initialTab = params.get("tab") === "friend" ? "friend" : "group";
+  const [tab, setTab] = useState<"group" | "friend">(initialTab);
+
+  // Direct friend / one-time split state
+  const [friends, setFriends] = useState<{ id: string; name: string; email: string }[]>([
+    { id: "1", name: "", email: "" },
+  ]);
+  const [currency, setCurrency] = useState(me.currency);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+
+  const addFriendRow = () => {
+    setFriends((prev) => [...prev, { id: String(Date.now()), name: "", email: "" }]);
+  };
+
+  const removeFriendRow = (id: string) => {
+    if (friends.length <= 1) return;
+    setFriends((prev) => prev.filter((f) => f.id !== id));
+  };
+
+  const updateFriend = (id: string, field: "name" | "email", val: string) => {
+    setFriends((prev) => prev.map((f) => (f.id === id ? { ...f, [field]: val } : f)));
+  };
+
+  const handleCreateFriendSplit = async (e: FormEvent) => {
+    e.preventDefault();
+    const validFriends = friends.filter((f) => f.name.trim() !== "");
+    if (validFriends.length === 0) {
+      setErrorMsg(t("errors.invalid_input"));
+      return;
+    }
+    setErrorMsg(null);
+    setIsCreating(true);
+
+    try {
+      // Determine group name
+      const groupName =
+        validFriends.length === 1
+          ? validFriends[0]!.name.trim()
+          : validFriends.map((f) => f.name.trim()).join(", ");
+
+      const { id: groupId } = await createGroup.mutateAsync({
+        name: groupName,
+        type: validFriends.length === 1 ? "couple" : "other",
+        currency,
+      });
+
+      // Add each friend to the group
+      for (const friend of validFriends) {
+        await api("POST", `/groups/${groupId}/members`, {
+          name: friend.name.trim(),
+          email: friend.email.trim() || undefined,
+        });
+      }
+
+      navigate(`/groups/${groupId}/expenses/new`, { replace: true });
+    } catch {
+      setErrorMsg(t("errors.generic"));
+      setIsCreating(false);
+    }
+  };
+
   if (groups.isPending) return <Loading />;
-  const first = groups.data?.[0];
-  return <Navigate to={first ? `/groups/${first.id}/expenses/new` : "/groups/new"} replace />;
+
+  return (
+    <Screen back="/">
+      <h1 className="mb-2 px-1 text-2xl font-extrabold tracking-tight">{t("expense.title")}</h1>
+      <p className="mb-4 px-1 text-sm text-muted">{t("expense.chooseDestination")}</p>
+
+      <div className="mb-5">
+        <Segmented
+          label={t("expense.title")}
+          value={tab}
+          onChange={(v) => {
+            setTab(v);
+            setParams(v === "friend" ? { tab: "friend" } : {});
+          }}
+          options={[
+            { value: "group", label: t("expense.inGroup") },
+            { value: "friend", label: t("expense.directFriend") },
+          ]}
+        />
+      </div>
+
+      {tab === "group" ? (
+        <div className="space-y-4">
+          <Card className="overflow-hidden">
+            {!groups.data || groups.data.length === 0 ? (
+              <p className="p-4 text-center text-sm text-muted">{t("home.emptyTitle")}</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {groups.data.map((g) => (
+                  <li key={g.id}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/groups/${g.id}/expenses/new`)}
+                      className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-canvas/60"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <GroupIcon type={g.type} />
+                        <div className="truncate">
+                          <p className="truncate font-bold text-ink">{g.name}</p>
+                          <p className="text-xs text-muted">{t("common.members", { count: g.memberCount })}</p>
+                        </div>
+                      </div>
+                      <CaretRightIcon size={16} className="ml-2 shrink-0 text-muted" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Link
+            to="/groups/new"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-brand-800 hover:border-brand-300"
+          >
+            <PlusIcon size={18} weight="bold" />
+            {t("groups.create")}
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleCreateFriendSplit} className="space-y-4">
+          <Card className="space-y-4 p-4">
+            <div className="space-y-3">
+              {friends.map((f, idx) => (
+                <div key={f.id} className="relative rounded-2xl border border-line bg-canvas/40 p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-bold text-brand-800">
+                      {friends.length === 1 ? t("expense.friendName") : `${t("group.people")} #${idx + 1}`}
+                    </span>
+                    {friends.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeFriendRow(f.id)}
+                        className="p-1 text-muted hover:text-owe-600"
+                        aria-label="Remove"
+                      >
+                        <TrashIcon size={16} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    <input
+                      required
+                      maxLength={60}
+                      value={f.name}
+                      onChange={(e) => updateFriend(f.id, "name", e.target.value)}
+                      placeholder={t("group.namePlaceholder")}
+                      className={inputClass}
+                      autoFocus={idx === 0}
+                    />
+                    <input
+                      type="email"
+                      value={f.email}
+                      onChange={(e) => updateFriend(f.id, "email", e.target.value)}
+                      placeholder={t("group.emailPlaceholder")}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={addFriendRow}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900"
+            >
+              <PlusIcon size={14} weight="bold" />
+              {t("expense.addAnotherFriend")}
+            </button>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-muted">{t("groups.currencyLabel")}</p>
+              <CurrencyPicker value={currency} onChange={setCurrency} variant="row" label={t("groups.currencyLabel")} />
+            </div>
+          </Card>
+
+          {errorMsg && (
+            <p role="alert" className="rounded-xl bg-owe-50 px-3.5 py-2.5 text-sm font-medium text-owe-600">
+              {errorMsg}
+            </p>
+          )}
+
+          <PrimaryButton type="submit" disabled={isCreating || friends.every((f) => f.name.trim() === "")}>
+            <CheckIcon size={20} weight="bold" />
+            {isCreating ? t("common.loading") : t("expense.continueToExpense")}
+          </PrimaryButton>
+        </form>
+      )}
+    </Screen>
+  );
 }

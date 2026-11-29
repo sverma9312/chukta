@@ -19,11 +19,19 @@ export function NewGroup() {
   const [name, setName] = useState("");
   const [type, setType] = useState<GroupType>("trip");
   const [currency, setCurrency] = useState(me.currency);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     create.mutate(
-      { name: name.trim(), type, currency },
+      {
+        name: name.trim(),
+        type,
+        currency,
+        startDate: startDate || null,
+        endDate: endDate || null,
+      },
       { onSuccess: ({ id }) => navigate(`/groups/${id}`, { replace: true }) },
     );
   };
@@ -67,6 +75,28 @@ export function NewGroup() {
               </button>
             );
           })}
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <Field label={t("groups.startDate")} htmlFor="startDate">
+            <input
+              id="startDate"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label={t("groups.endDate")} htmlFor="endDate">
+            <input
+              id="endDate"
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
         </div>
 
         <h2 className="mb-2 mt-6 px-1 text-sm font-semibold text-muted">{t("groups.currencyLabel")}</h2>

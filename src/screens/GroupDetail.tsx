@@ -3,6 +3,7 @@ import {
   ArrowsLeftRightIcon,
   CheckIcon,
   CopyIcon,
+  PencilSimpleIcon,
   ShareNetworkIcon,
   SparkleIcon,
   TrashIcon,
@@ -12,6 +13,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { formatMoney } from "../../shared/money";
 import type { Expense, GroupDetail as Group, Member, Settlement } from "../../shared/types";
 import { Avatar, AvatarStack } from "../components/Avatar";
 import { Segmented, Switch, inputClass } from "../components/controls";
@@ -20,7 +22,7 @@ import { CategoryIcon, GroupIcon } from "../components/icons";
 import { Money, useMoney } from "../components/Money";
 import { Card, Screen } from "../components/Screen";
 import { ApiError } from "../lib/api";
-import { cn, firstName, formatDay, formatMonth } from "../lib/format";
+import { cn, firstName, formatDateRange, formatDay, formatMonth } from "../lib/format";
 import { groupLedger, netShare } from "../lib/ledger";
 import {
   useAddMember,
@@ -29,6 +31,7 @@ import {
   useGroup,
   useRemoveMember,
   useUpdateGroup,
+  useUpdateMember,
   useUser,
 } from "../lib/queries";
 
@@ -130,10 +133,14 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
   const me = useUser();
   const add = useAddMember(group.id);
   const remove = useRemoveMember(group.id);
+  const updateMember = useUpdateMember(group.id);
   const deleteGroup = useDeleteGroup(group.id);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
 
   const link = `${location.origin}/join/${group.inviteToken}`;
   const shareText = t("group.shareText", { group: group.name });
@@ -146,6 +153,22 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
         onSuccess: () => {
           setName("");
           setEmail("");
+        },
+      },
+    );
+  };
+
+  const handleSaveEdit = (e: FormEvent, memberId: string) => {
+    e.preventDefault();
+    updateMember.mutate(
+      {
+        memberId,
+        name: editName.trim(),
+        email: editEmail.trim() || null,
+      },
+      {
+        onSuccess: () => {
+          setEditingMemberId(null);
         },
       },
     );
@@ -233,34 +256,87 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
       <Card className="mt-4 overflow-hidden">
         <ul className="divide-y divide-line">
           {group.members.map((m: Member) => (
-            <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-              <Avatar id={m.id} name={m.name} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">
-                  {m.name}
-                  {m.id === group.myMemberId && <span className="font-normal text-muted"> · {t("common.you")}</span>}
-                </span>
-                {m.userId === null && (
-                  <span className="block truncate text-sm text-muted">{m.email ?? t("group.notJoined")}</span>
-                )}
-              </span>
-              {m.userId === null && (
-                <button
-                  type="button"
-                  aria-label={t("group.remove", { name: m.name })}
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(m.id)}
-                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600"
-                >
-                  <TrashIcon size={18} />
-                </button>
+            <li key={m.id} className="p-4">
+              {editingMemberId === m.id ? (
+                <form onSubmit={(e) => handleSaveEdit(e, m.id)} className="space-y-3">
+                  <p className="text-xs font-bold text-brand-800">{t("group.editPerson")}</p>
+                  <input
+                    required
+                    maxLength={60}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder={t("group.namePlaceholder")}
+                    className={inputClass}
+                  />
+                  <input
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    placeholder={t("group.emailPlaceholder")}
+                    className={inputClass}
+                  />
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMemberId(null)}
+                      className="rounded-xl px-3 py-1.5 text-xs font-semibold text-muted hover:bg-canvas"
+                    >
+                      {t("common.cancel")}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={updateMember.isPending || editName.trim() === ""}
+                      className="rounded-xl bg-brand-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+                    >
+                      {updateMember.isPending ? t("common.saving") : t("common.save")}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <Avatar id={m.id} name={m.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">
+                      {m.name}
+                      {m.id === group.myMemberId && <span className="font-normal text-muted"> · {t("common.you")}</span>}
+                    </span>
+                    {m.userId === null && (
+                      <span className="block truncate text-sm text-muted">{m.email ?? t("group.notJoined")}</span>
+                    )}
+                  </span>
+                  {m.userId === null && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={t("group.editPerson")}
+                        onClick={() => {
+                          setEditingMemberId(m.id);
+                          setEditName(m.name);
+                          setEditEmail(m.email ?? "");
+                        }}
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-800"
+                      >
+                        <PencilSimpleIcon size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t("group.remove", { name: m.name })}
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(m.id)}
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600"
+                      >
+                        <TrashIcon size={18} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </li>
           ))}
         </ul>
       </Card>
       <div className="mt-3">
-        <ErrorNote error={remove.error ?? deleteGroup.error} />
+        <ErrorNote error={remove.error ?? updateMember.error ?? deleteGroup.error} />
       </div>
 
       {group.createdBy === me.id && (
@@ -314,6 +390,24 @@ function GroupView({ group }: { group: Group }) {
     a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
   );
 
+  const dateRange = formatDateRange(group.startDate, group.endDate, i18n.language);
+
+  // Total expenses in the group per currency
+  const totalGroupSpending: Record<string, number> = {};
+  for (const e of group.expenses) {
+    totalGroupSpending[e.currency] = (totalGroupSpending[e.currency] ?? 0) + e.amount;
+  }
+  const totalSpentEntries = Object.entries(totalGroupSpending);
+
+  // Suggested transfer where I owe someone, if any
+  const myOweTransfer = currencies
+    .flatMap((cur) => ledger.transfers[cur] ?? [])
+    .find((tr) => tr.from === group.myMemberId);
+
+  const settleUrl = myOweTransfer
+    ? `/groups/${group.id}/settle?from=${myOweTransfer.from}&to=${myOweTransfer.to}&amount=${myOweTransfer.amount}&currency=${group.currency}`
+    : `/groups/${group.id}/settle`;
+
   return (
     <Screen back="/groups" tabs addExpenseFor={group.id}>
       <div className="flex items-start gap-4 px-1">
@@ -323,6 +417,11 @@ function GroupView({ group }: { group: Group }) {
           <p className="text-sm text-muted">
             {t(`groups.types.${group.type}`)} · {t("common.members", { count: group.members.length })} · {group.currency}
           </p>
+          {dateRange && (
+            <p className="mt-0.5 text-xs font-semibold text-brand-800">
+              {dateRange}
+            </p>
+          )}
           <div className="mt-2.5 flex items-center gap-3">
             <AvatarStack people={group.members} />
             <button
@@ -337,19 +436,64 @@ function GroupView({ group }: { group: Group }) {
         </div>
       </div>
 
-      <Card className="mt-5 divide-y divide-line">
-        {mine.length === 0 ? (
-          <p className="px-4 py-3.5 font-semibold text-muted first-letter:uppercase">{t("balance.settled")}</p>
-        ) : (
-          mine.map(([cur, v]) => (
-            <p key={cur} className="flex items-center justify-between px-4 py-3.5">
-              <span className={cn("font-semibold first-letter:uppercase", v > 0 ? "text-owed-700" : "text-owe-600")}>
-                {t(v > 0 ? "balance.getBack" : "balance.owe")}
-              </span>
-              <Money minor={v} currency={cur} tone="auto" className="text-xl font-extrabold" />
-            </p>
-          ))
-        )}
+      <Card className="mt-5 p-4">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="border-r border-line pr-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                {t("group.totalSpending")}
+              </p>
+              <div className="mt-1">
+                {totalSpentEntries.length === 0 ? (
+                  <p className="num text-xl font-extrabold text-ink">
+                    {formatMoney(0, group.currency, i18n.language)}
+                  </p>
+                ) : (
+                  totalSpentEntries.map(([cur, amt]) => (
+                    <p key={cur} className="num text-xl font-extrabold text-ink">
+                      {formatMoney(amt, cur, i18n.language)}
+                    </p>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="pl-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                {t("group.yourBalance")}
+              </p>
+              <div className="mt-1">
+                {mine.length === 0 ? (
+                  <p className="mt-1 text-sm font-bold text-muted first-letter:uppercase">{t("balance.settled")}</p>
+                ) : (
+                  mine.map(([cur, v]) => (
+                    <div key={cur} className="flex flex-col">
+                      <span className={cn("text-xs font-bold first-letter:uppercase", v > 0 ? "text-owed-700" : "text-owe-600")}>
+                        {t(v > 0 ? "balance.getBack" : "balance.owe")}
+                      </span>
+                      <Money minor={Math.abs(v)} currency={cur} tone={v > 0 ? "owed" : "owe"} className="text-xl font-extrabold" />
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-line pt-3">
+            <span className="text-xs text-muted truncate mr-2">
+              {myOweTransfer
+                ? t("group.youOweTo", { name: name(myOweTransfer.to) })
+                : t("group.settleHelp")}
+            </span>
+            <Link
+              to={settleUrl}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-800 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-700 active:scale-[0.98] shadow-sm"
+            >
+              <ArrowsLeftRightIcon size={16} weight="bold" />
+              {t("group.settleUp")}
+            </Link>
+          </div>
+        </div>
       </Card>
 
       {entries.length === 0 ? (

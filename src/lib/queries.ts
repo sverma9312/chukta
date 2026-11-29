@@ -93,14 +93,22 @@ function refresh(groupId?: string) {
 
 export function useCreateGroup() {
   return useMutation({
-    mutationFn: (g: { name: string; type: GroupType; currency: string }) => api<{ id: string }>("POST", "/groups", g),
+    mutationFn: (g: { name: string; type: GroupType; currency: string; startDate?: string | null; endDate?: string | null }) =>
+      api<{ id: string }>("POST", "/groups", g),
     onSuccess: () => refresh(),
   });
 }
 
 export function useUpdateGroup(groupId: string) {
   return useMutation({
-    mutationFn: (patch: { simplify?: boolean }) => api("PATCH", `/groups/${groupId}`, patch),
+    mutationFn: (patch: {
+      name?: string;
+      type?: GroupType;
+      currency?: string;
+      simplify?: boolean;
+      startDate?: string | null;
+      endDate?: string | null;
+    }) => api("PATCH", `/groups/${groupId}`, patch),
     onSuccess: () => refresh(groupId),
   });
 }
@@ -118,6 +126,18 @@ export function useDeleteGroup(groupId: string) {
 export function useAddMember(groupId: string) {
   return useMutation({
     mutationFn: (m: { name: string; email?: string }) => api("POST", `/groups/${groupId}/members`, m),
+    onSuccess: () => refresh(groupId),
+  });
+}
+
+export function useUpdateMember(groupId: string) {
+  return useMutation({
+    mutationFn: ({ memberId, ...patch }: { memberId: string; name?: string; email?: string | null }) =>
+      api<{ id: string; name: string; email: string | null; userId: string | null }>(
+        "PATCH",
+        `/groups/${groupId}/members/${memberId}`,
+        patch,
+      ),
     onSuccess: () => refresh(groupId),
   });
 }

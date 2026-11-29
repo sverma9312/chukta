@@ -2,22 +2,27 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { GroupSummary } from "../../shared/types";
+import { formatDateRange } from "../lib/format";
 import { GroupIcon } from "./icons";
 import { Money } from "./Money";
 
 export function GroupRow({ group }: { group: GroupSummary }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Group's own currency first, then any others used in the group.
   const lines = Object.entries(group.mine).sort(([a], [b]) =>
     a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
   );
+  const dateRange = formatDateRange(group.startDate, group.endDate, i18n.language);
 
   return (
     <Link to={`/groups/${group.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-canvas/60">
       <GroupIcon type={group.type} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">{group.name}</span>
-        <span className="block text-sm text-muted">{t("common.members", { count: group.memberCount })}</span>
+        <span className="block text-sm text-muted">
+          {t("common.members", { count: group.memberCount })}
+          {dateRange && <span> · {dateRange}</span>}
+        </span>
       </span>
       <span className="text-right text-sm">
         {lines.length === 0 ? (

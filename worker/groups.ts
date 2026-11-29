@@ -26,6 +26,8 @@ export interface GroupRow {
   simplify: number;
   invite_token: string;
   created_by: string;
+  start_date: string | null;
+  end_date: string | null;
   /** The signed-in user's seat in this group. */
   my_member: string;
 }
@@ -33,7 +35,7 @@ export interface GroupRow {
 /** The group, if it exists and the signed-in user is a member; otherwise 404. */
 export async function loadGroup(c: Ctx, groupId: string): Promise<GroupRow> {
   const row = await c.env.DB.prepare(
-    `SELECT g.id, g.name, g.type, g.currency, g.simplify, g.invite_token, g.created_by, m.id AS my_member
+    `SELECT g.id, g.name, g.type, g.currency, g.simplify, g.invite_token, g.created_by, g.start_date, g.end_date, m.id AS my_member
      FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
      WHERE g.id = ? AND g.deleted_at IS NULL`,
   )
@@ -64,7 +66,7 @@ groups.get("/groups", async (c) => {
   const [list, fromExpenses, fromPayments] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT g.id, g.name, g.type, g.currency,
+        `SELECT g.id, g.name, g.type, g.currency, g.start_date, g.end_date,
                 (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) AS member_count
          FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
          WHERE g.deleted_at IS NULL ORDER BY g.created_at DESC`,
@@ -101,13 +103,15 @@ groups.get("/groups", async (c) => {
     mine.set(r.group_id, perCurrency);
   }
 
-  type ListRow = { id: string; name: string; type: GroupType; currency: string; member_count: number };
+  type ListRow = { id: string; name: string; type: GroupType; currency: string; start_date: string | null; end_date: string | null; member_count: number };
   return c.json<GroupSummary[]>(
     (list!.results as ListRow[]).map((g) => ({
       id: g.id,
       name: g.name,
       type: g.type,
       currency: g.currency,
+      startDate: g.start_date,
+      endDate: g.end_date,
       memberCount: g.member_count,
       mine: Object.fromEntries(Object.entries(mine.get(g.id) ?? {}).filter(([, v]) => v !== 0)),
     })),
@@ -120,6 +124,8 @@ groups.post("/groups", async (c) => {
   const type = oneOf(body.type, GROUP_TYPES);
   const currency = str(body.currency, 3);
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");
+  const startDate = body.startDate ? str(body.startDate, 10) : null;
+  const endDate = body.endDate ? str(body.endDate, 10) : null;
 
   const db = c.env.DB;
   const user = c.var.user;
@@ -127,8 +133,8 @@ groups.post("/groups", async (c) => {
   const now = Date.now();
   await db.batch([
     db
-      .prepare("INSERT INTO groups (id, name, type, currency, invite_token, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, name, type, currency, newId(), user.id, now),
+      .prepare("INSERT INTO groups (id, name, type, currency, invite_token, created_by, start_date, end_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, name, type, currency, newId(), user.id, startDate, endDate, now),
     db
       .prepare("INSERT INTO group_members (id, group_id, user_id, name, email, created_at) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(newId(), id, user.id, user.name, user.email, now),
@@ -175,6 +181,8 @@ groups.get("/groups/:id", async (c) => {
     name: g.name,
     type: g.type,
     currency: g.currency,
+    startDate: g.start_date,
+    endDate: g.end_date,
     simplify: g.simplify === 1,
     inviteToken: g.invite_token,
     createdBy: g.created_by,
@@ -216,8 +224,10 @@ groups.patch("/groups/:id", async (c) => {
   const currency = body.currency === undefined ? g.currency : str(body.currency, 3);
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");
   const simplify = body.simplify === undefined ? g.simplify : body.simplify === true ? 1 : 0;
-  await c.env.DB.prepare("UPDATE groups SET name = ?, type = ?, currency = ?, simplify = ? WHERE id = ?")
-    .bind(name, type, currency, simplify, g.id)
+  const startDate = body.startDate === undefined ? g.start_date : body.startDate ? str(body.startDate, 10) : null;
+  const endDate = body.endDate === undefined ? g.end_date : body.endDate ? str(body.endDate, 10) : null;
+  await c.env.DB.prepare("UPDATE groups SET name = ?, type = ?, currency = ?, simplify = ?, start_date = ?, end_date = ? WHERE id = ?")
+    .bind(name, type, currency, simplify, startDate, endDate, g.id)
     .run();
   return c.json({});
 });
@@ -286,6 +296,54 @@ groups.delete("/groups/:id/members/:memberId", async (c) => {
   if (seat.user_id || used) throw new ApiError(409, "member_in_use");
   await db.prepare("DELETE FROM group_members WHERE id = ?").bind(memberId).run();
   return c.json({});
+});
+
+/** Update member name and/or email. Allows linking email for unclaimed members. */
+groups.patch("/groups/:id/members/:memberId", async (c) => {
+  const db = c.env.DB;
+  const g = await loadGroup(c, c.req.param("id"));
+  const memberId = c.req.param("memberId");
+  const member = await db
+    .prepare("SELECT id, name, email, user_id FROM group_members WHERE id = ? AND group_id = ?")
+    .bind(memberId, g.id)
+    .first<{ id: string; name: string; email: string | null; user_id: string | null }>();
+  if (!member) throw new ApiError(404, "member_not_found");
+
+  const body = await readJson(c);
+  let name = body.name !== undefined ? str(body.name, 60) : member.name;
+  let address =
+    body.email === undefined
+      ? member.email
+      : body.email === null || body.email === ""
+        ? null
+        : email(body.email);
+
+  let userId = member.user_id;
+
+  if (member.user_id && address !== member.email) {
+    throw new ApiError(400, "already_claimed");
+  }
+
+  if (!member.user_id && address) {
+    const existing = await db.prepare("SELECT id, name FROM users WHERE email = ?").bind(address).first<{ id: string; name: string }>();
+    const taken = await db
+      .prepare("SELECT 1 FROM group_members WHERE group_id = ?1 AND id != ?2 AND (email = ?3 OR user_id = ?4)")
+      .bind(g.id, memberId, address, existing?.id ?? "")
+      .first();
+    if (taken) throw new ApiError(409, "already_member");
+
+    if (existing) {
+      userId = existing.id;
+      name = body.name ? str(body.name, 60) : existing.name;
+    }
+  }
+
+  await db
+    .prepare("UPDATE group_members SET name = ?, email = ?, user_id = ? WHERE id = ?")
+    .bind(name, address, userId, memberId)
+    .run();
+
+  return c.json({ id: memberId, name, email: userId ? null : address, userId });
 });
 
 interface InviteRow {

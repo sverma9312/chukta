@@ -5,7 +5,6 @@ import { Avatar } from "../components/Avatar";
 import { Switch, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
-import { LanguageToggle } from "../components/LanguageToggle";
 import { Card, Screen, SectionTitle } from "../components/Screen";
 import { useSignOut, useUpdateMe, useUser } from "../lib/queries";
 
@@ -53,9 +52,6 @@ export function Account() {
       <div className="mt-3 empty:hidden">
         <ErrorNote error={update.error ?? signOut.error} />
       </div>
-
-      <SectionTitle>{t("account.language")}</SectionTitle>
-      <LanguageToggle size="lg" />
 
       <SectionTitle>{t("account.currency")}</SectionTitle>
       <Card className="overflow-hidden">

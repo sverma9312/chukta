@@ -35,6 +35,31 @@ export function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** "2026-11-20", "2026-11-25" → "20 Nov – 25 Nov 2026" (or single date if one is provided) */
+export function formatDateRange(
+  startIso: string | null | undefined,
+  endIso: string | null | undefined,
+  lang: string,
+): string | null {
+  if (!startIso && !endIso) return null;
+  if (startIso && !endIso) return formatDay(startIso, lang, { year: "numeric" });
+  if (!startIso && endIso) return formatDay(endIso, lang, { year: "numeric" });
+  if (startIso === endIso) return formatDay(startIso!, lang, { year: "numeric" });
+  const [sy, sm, sd] = startIso!.split("-").map(Number);
+  const [ey, em, ed] = endIso!.split("-").map(Number);
+  const sDate = new Date(sy!, sm! - 1, sd!);
+  const eDate = new Date(ey!, em! - 1, ed!);
+  const locale = numberLocale(lang);
+  if (sy === ey) {
+    const sStr = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(sDate);
+    const eStr = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(eDate);
+    return `${sStr} – ${eStr}`;
+  }
+  const sStr = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(sDate);
+  const eStr = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(eDate);
+  return `${sStr} – ${eStr}`;
+}
+
 /** A timestamp as a short local date, e.g. "24 Nov". */
 export function formatTimestamp(ms: number, lang: string): string {
   return new Intl.DateTimeFormat(numberLocale(lang), { day: "numeric", month: "short" }).format(new Date(ms));

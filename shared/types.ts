@@ -92,6 +92,8 @@ export interface GroupSummary {
   name: string;
   type: GroupType;
   currency: string;
+  startDate?: string | null;
+  endDate?: string | null;
   memberCount: number;
   /** My net position per currency: positive means I get money back. */
   mine: Record<string, number>;
@@ -102,6 +104,8 @@ export interface GroupDetail {
   name: string;
   type: GroupType;
   currency: string;
+  startDate?: string | null;
+  endDate?: string | null;
   simplify: boolean;
   inviteToken: string;
   createdBy: string;
