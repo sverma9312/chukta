@@ -71,3 +71,10 @@ npm run deploy
 - `migrations/`: database schema
 - `tests/`: unit tests
 - `scripts/`: end-to-end API check
+
+## Copyright
+
+Copyright © 2026 Saurabh Verma. All rights reserved.
+
+This software and source code are proprietary and confidential. Unauthorized copying, cloning, reproduction, distribution, or rebuilding of this project or any of its components, via any medium, is strictly prohibited without prior written permission.
+
