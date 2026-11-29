@@ -13,7 +13,7 @@
       (function() {
         try {
           var t = localStorage.getItem("chukta_theme");
-          var isDark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var isDark = t === "dark" || ((!t || t === "system") && window.matchMedia("(prefers-color-scheme: dark)").matches);
           if (isDark) {
             document.documentElement.classList.add("dark");
             document.documentElement.classList.remove("light");
@@ -21,6 +21,8 @@
             document.documentElement.classList.add("light");
             document.documentElement.classList.remove("dark");
           }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", isDark ? "#0F0E17" : "#F6F5F1");
         } catch (e) {}
       })();
     </script>

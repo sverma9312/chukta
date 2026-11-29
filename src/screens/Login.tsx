@@ -11,6 +11,7 @@ import { LogoMark } from "../components/Logo";
 import { PrimaryButton } from "../components/Screen";
 import { api } from "../lib/api";
 import { signedIn, useConfig, useMe } from "../lib/queries";
+import { useTheme } from "../lib/theme";
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -48,6 +49,7 @@ function loadGoogleScript(): Promise<void> {
 /** Google's own sign-in button; it hands back an ID token that the server verifies. */
 function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (credential: string) => void }) {
   const { i18n } = useTranslation();
+  const { isDark } = useTheme();
   const holder = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
   callback.current = onCredential;
@@ -61,7 +63,7 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
       el.replaceChildren();
       window.google.accounts.id.renderButton(el, {
         type: "standard",
-        theme: "outline",
+        theme: isDark ? "filled_black" : "outline",
         size: "large",
         shape: "pill",
         text: "continue_with",
@@ -73,9 +75,14 @@ function GoogleButton({ clientId, onCredential }: { clientId: string; onCredenti
     return () => {
       cancelled = true;
     };
-  }, [clientId, i18n.language]);
+  }, [clientId, i18n.language, isDark]);
 
-  return <div ref={holder} className="flex min-h-11 justify-center" />;
+  return (
+    <div
+      ref={holder}
+      className="google-signin-wrapper flex min-h-11 justify-center overflow-hidden rounded-full [&_iframe]:rounded-full [&_iframe]:overflow-hidden"
+    />
+  );
 }
 
 function CodeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
