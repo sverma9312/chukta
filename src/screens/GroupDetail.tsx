@@ -439,6 +439,28 @@ function GroupView({ group }: { group: Group }) {
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [groupName, setGroupName] = useState(group.name);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const inviteLink = `${location.origin}/join/${group.inviteToken}`;
+  const shareText = t("group.shareText", { group: group.name });
+
+  const handleShare = () => {
+    if ("share" in navigator) {
+      navigator.share({ text: shareText, url: inviteLink }).catch(() => undefined);
+    } else {
+      void navigator.clipboard.writeText(inviteLink).then(() => {
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      });
+    }
+  };
+
+  const handleCopyLink = () => {
+    void navigator.clipboard.writeText(inviteLink).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    });
+  };
 
   const handleSaveGroupName = (e?: FormEvent) => {
     if (e) e.preventDefault();
@@ -609,15 +631,34 @@ function GroupView({ group }: { group: Group }) {
               {dateRange}
             </p>
           )}
-          <div className="mt-2.5 flex items-center gap-3">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <AvatarStack people={group.members} />
             <button
               type="button"
               onClick={() => setPeopleOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-300 hover:bg-canvas transition active:scale-95"
             >
               <UserPlusIcon size={14} weight="bold" />
               {t("group.invite")}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-300 hover:bg-brand-50 transition active:scale-95 dark:hover:bg-brand-900/30 dark:hover:text-brand-300"
+              title={t("group.share")}
+            >
+              <ShareNetworkIcon size={14} weight="bold" />
+              {t("group.share")}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-muted hover:text-ink hover:border-brand-300 transition active:scale-95"
+              title={t("group.copyLink")}
+              aria-label={t("group.copyLink")}
+            >
+              {copiedLink ? <CheckIcon size={14} weight="bold" className="text-owed-700" /> : <CopyIcon size={14} weight="bold" />}
+              <span>{copiedLink ? t("group.copied") : t("group.copyLink")}</span>
             </button>
           </div>
         </div>
@@ -688,20 +729,40 @@ function GroupView({ group }: { group: Group }) {
       </Card>
 
       {entries.length === 0 ? (
-        <EmptyState
-          title={t("group.noExpenses")}
-          text={t("group.noExpensesText")}
-          action={
-            <button
-              type="button"
-              onClick={() => setPeopleOpen(true)}
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-line bg-surface px-6 font-bold text-brand-800 hover:border-brand-300"
-            >
-              <UserPlusIcon size={18} weight="bold" />
-              {t("group.addPerson")}
-            </button>
-          }
-        />
+        <div className="pb-8">
+          <EmptyState
+            title={t("group.noExpenses")}
+            text={t("group.noExpensesText")}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPeopleOpen(true)}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-xs font-bold text-brand-800 hover:border-brand-300 transition active:scale-95 shadow-sm"
+                >
+                  <UserPlusIcon size={16} weight="bold" />
+                  {t("group.addPerson")}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-800 px-4 text-xs font-bold text-white hover:bg-brand-700 transition active:scale-95 shadow-sm"
+                >
+                  <ShareNetworkIcon size={16} weight="bold" />
+                  {t("group.share")}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-xs font-bold text-muted hover:text-ink hover:border-brand-300 transition active:scale-95 shadow-sm"
+                >
+                  {copiedLink ? <CheckIcon size={16} weight="bold" className="text-owed-700" /> : <CopyIcon size={16} weight="bold" />}
+                  <span>{copiedLink ? t("group.copied") : t("group.copyLink")}</span>
+                </button>
+              </div>
+            }
+          />
+        </div>
       ) : (
         <>
           <div className="mt-5">
