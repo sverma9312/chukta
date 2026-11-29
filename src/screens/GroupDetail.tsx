@@ -32,7 +32,6 @@ import {
   useRemoveMember,
   useUpdateGroup,
   useUpdateMember,
-  useUser,
 } from "../lib/queries";
 
 type Entry = { kind: "expense"; item: Expense } | { kind: "payment"; item: Settlement };
@@ -137,7 +136,6 @@ function PaymentRow({ p, group }: { p: Settlement; group: Group }) {
 function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const me = useUser();
   const add = useAddMember(group.id);
   const remove = useRemoveMember(group.id);
   const updateMember = useUpdateMember(group.id);
@@ -346,31 +344,37 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
         <ErrorNote error={remove.error ?? updateMember.error ?? deleteGroup.error} />
       </div>
 
-      {group.createdBy === me.id && (
-        <button
-          type="button"
-          disabled={deleteGroup.isPending}
-          onClick={() => {
-            if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
-              deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
-            }
-          }}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-owe-600 hover:bg-owe-50"
-        >
-          <TrashIcon size={18} weight="bold" />
-          {t("group.deleteGroup")}
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={deleteGroup.isPending}
+        onClick={() => {
+          if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
+            deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
+          }
+        }}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-owe-600 hover:bg-owe-50"
+      >
+        <TrashIcon size={18} weight="bold" />
+        {t("group.deleteGroup")}
+      </button>
     </Sheet>
   );
 }
 
 function GroupView({ group }: { group: Group }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const name = useMemberName(group);
   const update = useUpdateGroup(group.id);
+  const deleteGroup = useDeleteGroup(group.id);
   const [tab, setTab] = useState<"expenses" | "balances">("expenses");
   const [peopleOpen, setPeopleOpen] = useState(false);
+
+  const handleDeleteGroup = () => {
+    if (window.confirm(t("group.deleteGroupConfirm", { group: group.name }))) {
+      deleteGroup.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) });
+    }
+  };
 
   // Show the new setting immediately while it saves.
   const simplify = update.isPending ? (update.variables.simplify ?? group.simplify) : group.simplify;
@@ -420,7 +424,19 @@ function GroupView({ group }: { group: Group }) {
       <div className="flex items-start gap-4 px-1">
         <GroupIcon type={group.type} size="lg" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+            <button
+              type="button"
+              aria-label={t("group.deleteGroup")}
+              title={t("group.deleteGroup")}
+              disabled={deleteGroup.isPending}
+              onClick={handleDeleteGroup}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-owe-50 hover:text-owe-600 transition"
+            >
+              <TrashIcon size={18} />
+            </button>
+          </div>
           <p className="text-sm text-muted">
             {t(`groups.types.${group.type}`)} · {t("common.members", { count: group.members.length })} · {group.currency}
           </p>
@@ -616,6 +632,18 @@ function GroupView({ group }: { group: Group }) {
           )}
         </>
       )}
+
+      <div className="mt-8 pb-6 text-center">
+        <button
+          type="button"
+          disabled={deleteGroup.isPending}
+          onClick={handleDeleteGroup}
+          className="inline-flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-xs font-bold text-owe-600 hover:bg-owe-50 transition"
+        >
+          <TrashIcon size={16} weight="bold" />
+          {t("group.deleteGroup")}
+        </button>
+      </div>
 
       <PeopleSheet group={group} open={peopleOpen} onClose={() => setPeopleOpen(false)} />
     </Screen>

@@ -1,4 +1,4 @@
-import { ArrowsLeftRightIcon, ReceiptIcon, UsersThreeIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowUUpLeftIcon, ArrowsLeftRightIcon, ReceiptIcon, TrashIcon, UsersThreeIcon, type Icon } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { ActivityItem } from "../../shared/types";
@@ -6,7 +6,7 @@ import { LoadError, Loading } from "../components/feedback";
 import { useMoney } from "../components/Money";
 import { Card, Screen } from "../components/Screen";
 import { cn, firstName, formatTimestamp } from "../lib/format";
-import { useActivity, useGroups, useUser } from "../lib/queries";
+import { useActivity, useGroups, useRevertActivity, useUser } from "../lib/queries";
 
 function useDescribe() {
   const { t } = useTranslation();
@@ -26,6 +26,9 @@ function useDescribe() {
     switch (item.type) {
       case "group_created":
         text = t("activity.group_created", { who, group });
+        break;
+      case "group_deleted":
+        text = t("activity.group_deleted", { who, group });
         break;
       case "member_added":
         text = t("activity.member_added", { who, group, name: d.userId === me.id ? t("common.you") : (d.name ?? "") });
@@ -60,6 +63,7 @@ function useDescribe() {
 function iconFor(type: ActivityItem["type"]): { Glyph: Icon; tone: string } {
   if (type.startsWith("payment")) return { Glyph: ArrowsLeftRightIcon, tone: "bg-owed-50 text-owed-700" };
   if (type.startsWith("expense")) return { Glyph: ReceiptIcon, tone: "border border-line bg-canvas text-brand-700" };
+  if (type === "group_deleted") return { Glyph: TrashIcon, tone: "bg-owe-50 text-owe-600" };
   return { Glyph: UsersThreeIcon, tone: "bg-brand-50 text-brand-700" };
 }
 
@@ -68,6 +72,7 @@ export function Activity() {
   const activity = useActivity();
   const groups = useGroups();
   const describe = useDescribe();
+  const revert = useRevertActivity();
 
   return (
     <Screen tabs addExpenseFor={(groups.data?.length ?? 0) > 0 ? true : undefined}>
@@ -84,22 +89,61 @@ export function Activity() {
             {activity.data.map((item) => {
               const { text, detail } = describe(item);
               const { Glyph, tone } = iconFor(item.type);
+              const isGroupDeleted = item.type === "group_deleted" || item.groupDeleted;
+              const isDeletedType =
+                item.type === "group_deleted" || item.type === "expense_deleted" || item.type === "payment_deleted";
+
+              const content = (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-xl", tone)}
+                  >
+                    <Glyph size={20} weight={item.type.startsWith("payment") ? "bold" : "duotone"} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] leading-snug">{text}</span>
+                    {detail && (
+                      <span className={cn("num mt-0.5 block text-sm font-semibold", detail.good ? "text-owed-700" : "text-owe-600")}>
+                        {detail.text}
+                      </span>
+                    )}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="num text-xs text-muted">{formatTimestamp(item.createdAt, i18n.language)}</span>
+                    {item.canRevert && (
+                      <button
+                        type="button"
+                        disabled={revert.isPending}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          revert.mutate(item.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-brand-800 hover:bg-brand-50 active:scale-95 transition"
+                      >
+                        <ArrowUUpLeftIcon size={14} weight="bold" />
+                        {revert.isPending && revert.variables === item.id ? t("activity.reverting") : t("activity.revert")}
+                      </button>
+                    )}
+                    {isDeletedType && !item.canRevert && (
+                      <span className="text-xs font-semibold text-muted">✓ {t("activity.reverted")}</span>
+                    )}
+                  </div>
+                </>
+              );
+
               return (
                 <li key={item.id}>
-                  <Link to={`/groups/${item.groupId}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-canvas/60">
-                    <span aria-hidden="true" className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-xl", tone)}>
-                      <Glyph size={20} weight={item.type.startsWith("payment") ? "bold" : "duotone"} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] leading-snug">{text}</span>
-                      {detail && (
-                        <span className={cn("num mt-0.5 block text-sm font-semibold", detail.good ? "text-owed-700" : "text-owe-600")}>
-                          {detail.text}
-                        </span>
-                      )}
-                    </span>
-                    <span className="num shrink-0 text-xs text-muted">{formatTimestamp(item.createdAt, i18n.language)}</span>
-                  </Link>
+                  {isGroupDeleted ? (
+                    <div className="flex items-start gap-3 px-4 py-3.5 bg-canvas/40">
+                      {content}
+                    </div>
+                  ) : (
+                    <Link to={`/groups/${item.groupId}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-canvas/60">
+                      {content}
+                    </Link>
+                  )}
                 </li>
               );
             })}

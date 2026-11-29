@@ -165,6 +165,7 @@ ledger.delete("/expenses/:id", async (c) => {
   ]);
 
   const { data, userIds } = expenseActivity({ ...row!, shares: shares.results }, members);
+  data.expenseId = id;
   const act = recordActivity(c, g, "expense_deleted", data);
   // The shares stay so the deleted expense can still be inspected later.
   await db.batch([db.prepare("UPDATE expenses SET deleted_at = ? WHERE id = ?").bind(Date.now(), id), act.stmt]);
@@ -226,6 +227,7 @@ ledger.delete("/settlements/:id", async (c) => {
   const to = members.find((m) => m.id === row.to_member);
 
   const act = recordActivity(c, g, "payment_deleted", {
+    paymentId: id,
     amount: row.amount,
     currency: row.currency,
     fromName: from?.name,

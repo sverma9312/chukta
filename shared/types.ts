@@ -126,6 +126,7 @@ export interface InviteInfo {
 
 export type ActivityType =
   | "group_created"
+  | "group_deleted"
   | "member_added"
   | "member_joined"
   | "expense_added"
@@ -135,8 +136,13 @@ export type ActivityType =
   | "payment_deleted";
 
 export interface ActivityData {
-  /** member_added / member_joined */
+  /** member_added / member_joined / group_deleted */
   name?: string;
+  groupId?: string;
+  /** expense_deleted */
+  expenseId?: string;
+  /** payment_deleted */
+  paymentId?: string;
   /** User id of the person added, when they already have an account. */
   userId?: string | null;
   /** expense_* */
@@ -157,6 +163,8 @@ export interface ActivityItem {
   id: string;
   groupId: string;
   groupName: string;
+  groupDeleted?: boolean;
+  canRevert?: boolean;
   actorId: string;
   actorName: string;
   type: ActivityType;

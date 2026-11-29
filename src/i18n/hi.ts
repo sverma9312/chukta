@@ -252,6 +252,7 @@ const hi: Messages = {
     actorYou: "आपने",
     actorOther: "{{name}} ने",
     group_created: "{{who}} {{group}} ग्रुप बनाया",
+    group_deleted: "{{who}} {{group}} ग्रुप हटाया",
     member_added: "{{who}} {{name}} को {{group}} में जोड़ा",
     member_joined: "{{name}} {{group}} में शामिल हुए",
     expense_added: "{{who}} {{group}} में “{{what}}” जोड़ा",
@@ -261,6 +262,9 @@ const hi: Messages = {
     youPaid: "आपने {{group}} में {{to}} को {{amount}} दिए",
     paidYou: "{{from}} ने {{group}} में आपको {{amount}} दिए",
     paid: "{{from}} ने {{group}} में {{to}} को {{amount}} दिए",
+    revert: "वापस लाएँ",
+    reverting: "वापस लाया जा रहा है...",
+    reverted: "वापस आ गया",
   },
   account: {
     title: "खाता",

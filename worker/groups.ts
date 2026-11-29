@@ -234,8 +234,13 @@ groups.patch("/groups/:id", async (c) => {
 
 groups.delete("/groups/:id", async (c) => {
   const g = await loadGroup(c, c.req.param("id"));
-  if (g.created_by !== c.var.user.id) throw new ApiError(403, "not_group_owner");
-  await c.env.DB.prepare("UPDATE groups SET deleted_at = ? WHERE id = ?").bind(Date.now(), g.id).run();
+  const members = await loadMembers(c.env.DB, g.id);
+  const act = recordActivity(c, g, "group_deleted", { name: g.name, groupId: g.id });
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE groups SET deleted_at = ? WHERE id = ?").bind(Date.now(), g.id),
+    act.stmt,
+  ]);
+  act.notify(members.map((m) => m.userId));
   return c.json({});
 });
 

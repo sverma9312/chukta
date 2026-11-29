@@ -251,6 +251,7 @@ const en = {
     actorYou: "You",
     actorOther: "{{name}}",
     group_created: "{{who}} created the group {{group}}",
+    group_deleted: "{{who}} deleted the group {{group}}",
     member_added: "{{who}} added {{name}} to {{group}}",
     member_joined: "{{name}} joined {{group}}",
     expense_added: "{{who}} added “{{what}}” in {{group}}",
@@ -260,6 +261,9 @@ const en = {
     youPaid: "You paid {{to}} {{amount}} in {{group}}",
     paidYou: "{{from}} paid you {{amount}} in {{group}}",
     paid: "{{from}} paid {{to}} {{amount}} in {{group}}",
+    revert: "Revert",
+    reverting: "Reverting...",
+    reverted: "Restored",
   },
   account: {
     title: "Account",

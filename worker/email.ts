@@ -113,6 +113,9 @@ function describe(item: NotifyItem, lang: Lang, viewerId: string): { line: strin
         ? `${actor} ने ${d.fromName} से ${d.toName} को ${amount} का भुगतान हटाया (${group})`
         : `${actor} deleted the ${amount} payment from ${d.fromName} to ${d.toName} in ${group}`;
       break;
+    case "group_deleted":
+      line = hi ? `${actor} ने ${group} ग्रुप हटाया` : `${actor} deleted the group ${group}`;
+      break;
     default:
       line = hi ? `${actor} ने आपको ${group} में जोड़ा` : `${actor} added you to ${group}`;
   }
@@ -168,6 +171,7 @@ ${moreText ? `<p style="margin:0 0 14px;color:#6B6A7A">${esc(moreText)}</p>` : "
 }
 
 const PREF_COLUMN: Partial<Record<ActivityType, "notify_group" | "notify_expense" | "notify_payment">> = {
+  group_deleted: "notify_group",
   member_added: "notify_group",
   expense_added: "notify_expense",
   expense_updated: "notify_expense",

@@ -123,6 +123,14 @@ export function useDeleteGroup(groupId: string) {
   });
 }
 
+export function useRevertActivity() {
+  return useMutation({
+    mutationFn: (activityId: string) =>
+      api<{ ok: boolean; type: string; id: string }>("POST", `/activity/${activityId}/revert`),
+    onSuccess: () => refresh(),
+  });
+}
+
 export function useAddMember(groupId: string) {
   return useMutation({
     mutationFn: (m: { name: string; email?: string }) => api("POST", `/groups/${groupId}/members`, m),

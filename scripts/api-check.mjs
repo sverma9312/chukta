@@ -114,8 +114,12 @@ check("activity feed has events", feed.length === 12 && feed[0].type === "expens
 check("simplify toggle", (await A("PATCH", `/groups/${gid}`, { simplify: false })).status === 200 && (await A("GET", `/groups/${gid}`)).body.simplify === false);
 check("update profile", (await A("PATCH", "/me", { name: "Asha K", lang: "hi", currency: "USD", notifyExpense: false })).body.notifyExpense === false);
 check("bad currency refused", (await A("PATCH", "/me", { currency: "ZZZ" })).status === 400);
-check("only owner deletes group", (await B("DELETE", `/groups/${gid}`)).status === 403);
-check("owner deletes group", (await A("DELETE", `/groups/${gid}`)).status === 200 && (await A("GET", "/groups")).body.length === 0);
+check("outsider cannot delete group", (await X("DELETE", `/groups/${gid}`)).status === 404);
+check("member B deletes group", (await B("DELETE", `/groups/${gid}`)).status === 200 && (await B("GET", "/groups")).body.length === 0);
+const feedAfterDel = (await A("GET", "/activity")).body;
+check("group_deleted in activity feed", feedAfterDel[0]?.type === "group_deleted");
+check("revert group deletion", (await A("POST", `/activity/${feedAfterDel[0].id}/revert`)).status === 200 && (await A("GET", "/groups")).body.length === 1);
+check("delete group again", (await A("DELETE", `/groups/${gid}`)).status === 200 && (await A("GET", "/groups")).body.length === 0);
 check("logout", (await A("POST", "/auth/logout", {})).status === 200 && (await A("GET", "/me")).status === 401);
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
 process.exit(failed ? 1 : 0);
