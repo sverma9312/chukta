@@ -126,9 +126,9 @@ export function AvatarPicker({
         </div>
 
         {/* Background Color Swatches */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <p className="text-[11px] font-bold tracking-wider text-muted uppercase">{t("avatar.background")}</p>
-          <div className="flex items-center gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+          <div className="grid grid-cols-8 place-items-center gap-1.5 py-2.5 px-1 sm:gap-2.5">
             {AVATAR_COLORS.map((color) => {
               const isSelected = selectedColor === color;
               return (
@@ -137,8 +137,10 @@ export function AvatarPicker({
                   type="button"
                   onClick={() => setSelectedColor(color)}
                   style={{ backgroundColor: color }}
-                  className={`size-8 shrink-0 rounded-full transition-transform hover:scale-110 active:scale-95 ${
-                    isSelected ? "ring-2 ring-brand-600 ring-offset-2 dark:ring-offset-canvas scale-110" : ""
+                  className={`size-7 sm:size-8 shrink-0 rounded-full transition-all hover:scale-110 active:scale-95 ${
+                    isSelected
+                      ? "scale-105 ring-2 ring-brand-700 ring-offset-2 ring-offset-canvas shadow-sm dark:ring-brand-400"
+                      : "hover:opacity-90"
                   }`}
                   aria-label={color}
                 />
