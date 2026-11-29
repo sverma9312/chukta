@@ -26,7 +26,11 @@ export function GroupRow({ group }: { group: GroupSummary }) {
       </span>
       <span className="text-right text-sm">
         {lines.length === 0 ? (
-          <span className="text-muted">{t("balance.settled")}</span>
+          (group.settlementCount ?? 0) > 0 ? (
+            <span className="text-muted">{t("balance.settled")}</span>
+          ) : (
+            <span className="text-muted">{t("balance.noExpenses")}</span>
+          )
         ) : (
           lines.map(([cur, v]) => (
             <span key={cur} className="block">

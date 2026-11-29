@@ -99,6 +99,12 @@ export interface GroupSummary {
   memberCount: number;
   /** My net position per currency: positive means I get money back. */
   mine: Record<string, number>;
+  expenseCount?: number;
+  settlementCount?: number;
+}
+
+export function isGroupSettled(group: GroupSummary): boolean {
+  return (group.settlementCount ?? 0) > 0 && Object.values(group.mine).every((v) => v === 0);
 }
 
 export interface GroupDetail {

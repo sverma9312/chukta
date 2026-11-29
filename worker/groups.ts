@@ -67,7 +67,9 @@ groups.get("/groups", async (c) => {
     db
       .prepare(
         `SELECT g.id, g.name, g.type, g.currency, g.start_date, g.end_date,
-                (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) AS member_count
+                (SELECT COUNT(*) FROM group_members WHERE group_id = g.id) AS member_count,
+                (SELECT COUNT(*) FROM expenses WHERE group_id = g.id AND deleted_at IS NULL) AS expense_count,
+                (SELECT COUNT(*) FROM settlements WHERE group_id = g.id AND deleted_at IS NULL) AS settlement_count
          FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
          WHERE g.deleted_at IS NULL ORDER BY g.created_at DESC`,
       )
@@ -103,7 +105,17 @@ groups.get("/groups", async (c) => {
     mine.set(r.group_id, perCurrency);
   }
 
-  type ListRow = { id: string; name: string; type: GroupType; currency: string; start_date: string | null; end_date: string | null; member_count: number };
+  type ListRow = {
+    id: string;
+    name: string;
+    type: GroupType;
+    currency: string;
+    start_date: string | null;
+    end_date: string | null;
+    member_count: number;
+    expense_count: number;
+    settlement_count: number;
+  };
   return c.json<GroupSummary[]>(
     (list!.results as ListRow[]).map((g) => ({
       id: g.id,
@@ -113,6 +125,8 @@ groups.get("/groups", async (c) => {
       startDate: g.start_date,
       endDate: g.end_date,
       memberCount: g.member_count,
+      expenseCount: g.expense_count ?? 0,
+      settlementCount: g.settlement_count ?? 0,
       mine: Object.fromEntries(Object.entries(mine.get(g.id) ?? {}).filter(([, v]) => v !== 0)),
     })),
   );

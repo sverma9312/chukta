@@ -2,6 +2,7 @@ import { CheckCircleIcon, EyeIcon, EyeSlashIcon, PlusIcon } from "@phosphor-icon
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { isGroupSettled } from "../../shared/types";
 import { EmptyState, LoadError, Loading } from "../components/feedback";
 import { GroupRow } from "../components/GroupRow";
 import { Card, Screen } from "../components/Screen";
@@ -15,8 +16,8 @@ export function Groups() {
 
   const allGroups = groups.data ?? [];
   const hasGroups = allGroups.length > 0;
-  const activeGroups = allGroups.filter((g) => Object.values(g.mine).some((v) => v !== 0));
-  const settledGroups = allGroups.filter((g) => Object.values(g.mine).every((v) => v === 0));
+  const settledGroups = allGroups.filter(isGroupSettled);
+  const activeGroups = allGroups.filter((g) => !isGroupSettled(g));
 
   return (
     <Screen tabs addExpenseFor={hasGroups ? true : undefined}>

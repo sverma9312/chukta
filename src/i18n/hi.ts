@@ -97,6 +97,7 @@ const hi: Messages = {
     getBack: "आपको मिलेंगे",
     owe: "आपको देने हैं",
     settled: "हिसाब बराबर",
+    noExpenses: "कोई खर्च नहीं",
   },
   groups: {
     title: "ग्रुप",

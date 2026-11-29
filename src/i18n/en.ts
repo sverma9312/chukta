@@ -95,6 +95,7 @@ const en = {
     getBack: "you get back",
     owe: "you owe",
     settled: "settled up",
+    noExpenses: "no expenses",
   },
   groups: {
     title: "Groups",

@@ -17,6 +17,7 @@ import { formatMoney, minorDigits, parseAmount } from "../../shared/money";
 import { exactSplitIsValid, splitByPercent, splitByWeights, splitEqual } from "../../shared/split";
 import {
   CATEGORIES,
+  isGroupSettled,
   type Category,
   type Expense,
   type GroupDetail,
@@ -611,8 +612,10 @@ function DestinationGroupRow({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {isSettled || lines.length === 0 ? (
+          {isSettled || ((group.settlementCount ?? 0) > 0 && lines.length === 0) ? (
             <span className="text-xs font-semibold text-muted">{t("balance.settled")}</span>
+          ) : lines.length === 0 ? (
+            <span className="text-xs font-semibold text-muted">{t("balance.noExpenses")}</span>
           ) : (
             <div className="text-right text-xs">
               {lines.map(([cur, v]) => (
@@ -654,8 +657,8 @@ export function NewExpenseRedirect() {
   const [isCreating, setIsCreating] = useState(false);
 
   const allGroups = groups.data ?? [];
-  const activeGroups = allGroups.filter((g) => Object.values(g.mine).some((v) => v !== 0));
-  const settledGroups = allGroups.filter((g) => Object.values(g.mine).every((v) => v === 0));
+  const settledGroups = allGroups.filter(isGroupSettled);
+  const activeGroups = allGroups.filter((g) => !isGroupSettled(g));
 
   const addFriendRow = () => {
     setFriends((prev) => [...prev, { id: String(Date.now()), name: "", email: "" }]);

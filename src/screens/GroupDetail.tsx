@@ -487,7 +487,11 @@ function GroupView({ group }: { group: Group }) {
               </p>
               <div className="mt-1">
                 {mine.length === 0 ? (
-                  <p className="mt-1 text-sm font-bold text-muted first-letter:uppercase">{t("balance.settled")}</p>
+                  group.settlements.length > 0 ? (
+                    <p className="mt-1 text-sm font-bold text-muted first-letter:uppercase">{t("balance.settled")}</p>
+                  ) : (
+                    <p className="mt-1 text-sm font-bold text-muted first-letter:uppercase">{t("balance.noExpenses")}</p>
+                  )
                 ) : (
                   mine.map(([cur, v]) => (
                     <div key={cur} className="flex flex-col">
