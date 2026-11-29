@@ -3,6 +3,7 @@ import type {
   ActivityItem,
   AppConfig,
   ExpenseInput,
+  FriendSuggestion,
   GroupDetail,
   GroupSummary,
   GroupType,
@@ -82,11 +83,16 @@ export function useInvite(token: string) {
   return useQuery({ queryKey: ["invite", token], queryFn: () => api<InviteInfo>("GET", `/invites/${token}`) });
 }
 
+export function useFriends() {
+  return useQuery({ queryKey: ["friends"], queryFn: () => api<FriendSuggestion[]>("GET", "/friends") });
+}
+
 /** Anything that changes a group also changes the lists and the feed. */
 function refresh(groupId?: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["groups"] }),
     queryClient.invalidateQueries({ queryKey: ["activity"] }),
+    queryClient.invalidateQueries({ queryKey: ["friends"] }),
     groupId ? queryClient.invalidateQueries({ queryKey: ["group", groupId] }) : null,
   ]);
 }

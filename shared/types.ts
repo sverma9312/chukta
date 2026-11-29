@@ -53,6 +53,13 @@ export interface Member {
   avatar?: string | null;
 }
 
+export interface FriendSuggestion {
+  name: string;
+  email: string | null;
+  avatar: string | null;
+  userId: string | null;
+}
+
 export interface Share {
   memberId: string;
   paid: number;

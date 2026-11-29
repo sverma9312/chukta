@@ -28,6 +28,7 @@ import {
   useAddMember,
   useDeleteGroup,
   useDeleteSettlement,
+  useFriends,
   useGroup,
   useRemoveMember,
   useUpdateGroup,
@@ -140,12 +141,26 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
   const remove = useRemoveMember(group.id);
   const updateMember = useUpdateMember(group.id);
   const deleteGroup = useDeleteGroup(group.id);
+  const friendsQuery = useFriends();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
+
+  const existingNames = new Set(group.members.map((m) => m.name.toLowerCase().trim()));
+  const existingEmails = new Set(
+    group.members
+      .map((m) => m.email?.toLowerCase().trim())
+      .filter((e): e is string => Boolean(e)),
+  );
+
+  const suggestions = (friendsQuery.data ?? []).filter((f) => {
+    if (existingNames.has(f.name.toLowerCase().trim())) return false;
+    if (f.email && existingEmails.has(f.email.toLowerCase().trim())) return false;
+    return true;
+  });
 
   const link = `${location.origin}/join/${group.inviteToken}`;
   const shareText = t("group.shareText", { group: group.name });
@@ -228,6 +243,27 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
       <Card className="mt-4 p-4">
         <form onSubmit={submit} className="space-y-3">
           <p className="font-bold">{t("group.addPerson")}</p>
+          {suggestions.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-muted">{t("common.suggestions")}</p>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {suggestions.map((f, idx) => (
+                  <button
+                    key={f.email ?? f.name + idx}
+                    type="button"
+                    onClick={() => {
+                      setName(f.name);
+                      setEmail(f.email ?? "");
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800 transition active:scale-95 dark:hover:bg-brand-900/30 dark:hover:text-brand-300"
+                  >
+                    <Avatar id={f.userId ?? f.name} name={f.name} avatar={f.avatar} size="xs" />
+                    <span className="truncate max-w-[120px]">{f.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <input
             required
             maxLength={60}

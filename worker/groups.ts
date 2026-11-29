@@ -4,6 +4,7 @@ import {
   GROUP_TYPES,
   type Category,
   type Expense,
+  type FriendSuggestion,
   type GroupDetail,
   type GroupSummary,
   type GroupType,
@@ -59,6 +60,40 @@ export async function loadMembers(db: D1Database, groupId: string): Promise<Memb
 }
 
 export const groups = new Hono<AppEnv>();
+
+groups.get("/friends", async (c) => {
+  const me = c.var.user;
+  const { results } = await c.env.DB.prepare(
+    `SELECT
+       COALESCE(u.name, m.name) AS name,
+       COALESCE(u.email, m.email) AS email,
+       u.avatar,
+       m.user_id AS userId,
+       MAX(m.created_at) AS last_active
+     FROM group_members my_m
+     JOIN group_members m ON m.group_id = my_m.group_id AND m.id != my_m.id
+     JOIN groups g ON g.id = my_m.group_id AND g.deleted_at IS NULL
+     LEFT JOIN users u ON u.id = m.user_id
+     WHERE my_m.user_id = ?
+       AND (m.user_id IS NULL OR m.user_id != ?)
+       AND (m.email IS NULL OR LOWER(m.email) != LOWER(?))
+       AND TRIM(COALESCE(u.name, m.name)) != ''
+     GROUP BY COALESCE(LOWER(u.email), LOWER(m.email), LOWER(m.name))
+     ORDER BY last_active DESC
+     LIMIT 30`,
+  )
+    .bind(me.id, me.id, me.email)
+    .all<{ name: string; email: string | null; avatar: string | null; userId: string | null }>();
+
+  return c.json<FriendSuggestion[]>(
+    results.map((r) => ({
+      name: r.name,
+      email: r.email ?? null,
+      avatar: r.avatar ?? null,
+      userId: r.userId ?? null,
+    })),
+  );
+});
 
 groups.get("/groups", async (c) => {
   const db = c.env.DB;

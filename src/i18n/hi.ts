@@ -31,6 +31,7 @@ const hi: Messages = {
     done: "हो गया",
     delete: "हटाएँ",
     deleteConfirm: "“{{what}}” हटाएँ?",
+    suggestions: "हाल के संपर्क",
   },
   errors: {
     generic: "कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।",

@@ -20,6 +20,7 @@ import {
   isGroupSettled,
   type Category,
   type Expense,
+  type FriendSuggestion,
   type GroupDetail,
   type GroupSummary,
   type SplitMode,
@@ -33,7 +34,7 @@ import { Money } from "../components/Money";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
-import { useCreateGroup, useDeleteExpense, useGroups, useSaveExpense, useUser } from "../lib/queries";
+import { useCreateGroup, useDeleteExpense, useFriends, useGroups, useSaveExpense, useUser } from "../lib/queries";
 import { GroupLoader, useMemberName } from "./GroupDetail";
 
 interface Status {
@@ -643,6 +644,7 @@ export function NewExpenseRedirect() {
   const me = useUser();
   const groups = useGroups();
   const createGroup = useCreateGroup();
+  const friendsQuery = useFriends();
   const [showSettled, setShowSettled] = useState(false);
 
   const initialTab = params.get("tab") === "friend" ? "friend" : "group";
@@ -659,6 +661,26 @@ export function NewExpenseRedirect() {
   const allGroups = groups.data ?? [];
   const settledGroups = allGroups.filter(isGroupSettled);
   const activeGroups = allGroups.filter((g) => !isGroupSettled(g));
+
+  const selectedNames = new Set(friends.map((f) => f.name.toLowerCase().trim()).filter(Boolean));
+  const selectedEmails = new Set(friends.map((f) => f.email.toLowerCase().trim()).filter(Boolean));
+
+  const suggestions = (friendsQuery.data ?? []).filter((s) => {
+    if (selectedNames.has(s.name.toLowerCase().trim())) return false;
+    if (s.email && selectedEmails.has(s.email.toLowerCase().trim())) return false;
+    return true;
+  });
+
+  const handlePickSuggestion = (s: FriendSuggestion) => {
+    const emptyRow = friends.find((f) => f.name.trim() === "");
+    if (emptyRow) {
+      setFriends((prev) =>
+        prev.map((f) => (f.id === emptyRow.id ? { ...f, name: s.name, email: s.email ?? "" } : f)),
+      );
+    } else {
+      setFriends((prev) => [...prev, { id: String(Date.now()), name: s.name, email: s.email ?? "" }]);
+    }
+  };
 
   const addFriendRow = () => {
     setFriends((prev) => [...prev, { id: String(Date.now()), name: "", email: "" }]);
@@ -848,6 +870,25 @@ export function NewExpenseRedirect() {
       ) : (
         <form onSubmit={handleCreateFriendSplit} className="space-y-4">
           <Card className="space-y-4 p-4">
+            {suggestions.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-muted">{t("common.suggestions")}</p>
+                <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  {suggestions.map((s, idx) => (
+                    <button
+                      key={s.email ?? s.name + idx}
+                      type="button"
+                      onClick={() => handlePickSuggestion(s)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas/60 px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800 transition active:scale-95 dark:hover:bg-brand-900/30 dark:hover:text-brand-300"
+                    >
+                      <Avatar id={s.userId ?? s.name} name={s.name} avatar={s.avatar} size="xs" />
+                      <span className="truncate max-w-[120px]">{s.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               {friends.map((f, idx) => (
                 <div key={f.id} className="relative rounded-2xl border border-line bg-canvas/40 p-3">

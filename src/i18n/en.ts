@@ -29,6 +29,7 @@ const en = {
     done: "Done",
     delete: "Delete",
     deleteConfirm: "Delete “{{what}}”?",
+    suggestions: "Recent contacts",
   },
   errors: {
     generic: "Something went wrong. Please try again.",

@@ -17,6 +17,7 @@ function tone(id: string): string {
 }
 
 const SIZES = {
+  xs: "size-6 text-[10px]",
   sm: "size-8 text-[11px]",
   md: "size-10 text-sm",
   lg: "size-14 text-lg",
@@ -24,6 +25,7 @@ const SIZES = {
 };
 
 const EMOJI_SIZES = {
+  xs: "text-xs",
   sm: "text-base",
   md: "text-xl",
   lg: "text-3xl",
