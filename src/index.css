@@ -108,9 +108,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Prevent WebKit/Safari iframe canvas background leak for Google Identity Services */
-.google-signin-wrapper iframe {
-  background-color: transparent !important;
-  border: none !important;
-  outline: none !important;
+/* Google Identity Services overlay iframe */
+.gsi-overlay-container iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 400px !important;
+  transform: scale(1.2);
+  transform-origin: center center;
+  pointer-events: auto !important;
+  cursor: pointer !important;
 }

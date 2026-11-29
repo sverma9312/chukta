@@ -60,7 +60,7 @@ const hi: Messages = {
   },
   login: {
     title: "चुकता में आपका स्वागत है",
-    google: "Google से जारी रखें",
+    google: "Google के साथ जारी रखें",
     or: "या",
     emailLabel: "ईमेल पता",
     emailPlaceholder: "you@example.com",
