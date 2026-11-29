@@ -84,7 +84,7 @@ export function Screen({
           <div className="mx-auto flex max-w-md justify-end px-4">
             <Link
               to={addExpenseFor === true ? "/expense/new" : `/groups/${addExpenseFor}/expenses/new`}
-              className="pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-brand-800 pl-5 pr-6 font-bold text-white shadow-float transition-transform hover:bg-brand-700 active:scale-[0.97]"
+              className="pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-brand-800 pl-5 pr-6 font-bold text-white shadow-float transition-transform hover:bg-brand-700 active:scale-[0.97] dark:bg-[#4a44c6] dark:hover:bg-[#5952d6]"
             >
               <PlusIcon size={20} weight="bold" />
               {t("expense.title")}

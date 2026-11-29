@@ -50,31 +50,31 @@ export function Home() {
     <Screen tabs addExpenseFor={hasGroups ? true : undefined}>
       <p className="px-1 text-sm font-medium text-muted">{t("home.greeting", { name: firstName(me.name) })}</p>
 
-      <div className="relative mt-3 overflow-hidden rounded-card bg-brand-800 p-5 text-white shadow-float">
-        <LogoArcs className="pointer-events-none absolute -right-14 -top-16 size-56 text-white/[0.045]" />
-        <p className="text-sm font-medium text-brand-200">
+      <div className="relative mt-3 overflow-hidden rounded-card bg-brand-800 p-5 text-white shadow-float dark:bg-[#232244] dark:border dark:border-[#35335d] dark:shadow-none">
+        <LogoArcs className="pointer-events-none absolute -right-14 -top-16 size-56 text-white/[0.045] dark:text-white/[0.02]" />
+        <p className="text-sm font-medium text-brand-200 dark:text-muted">
           {mainNet === 0 ? t("home.allSettled") : mainNet > 0 ? t("home.overall") : t("home.overallOwe")}
         </p>
         <p className="num mt-1 text-4xl font-extrabold tracking-tight">{formatMoney(Math.abs(mainNet), main, lang)}</p>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-white/[0.08] px-3.5 py-3">
-            <p className="text-xs font-medium text-brand-200">{t("home.youAreOwed")}</p>
+          <div className="rounded-2xl bg-white/[0.08] dark:bg-black/30 dark:border dark:border-white/[0.06] px-3.5 py-3">
+            <p className="text-xs font-medium text-brand-200 dark:text-muted">{t("home.youAreOwed")}</p>
             <p className="num mt-0.5 text-lg font-bold text-owed-300">{formatMoney(owed[main] ?? 0, main, lang)}</p>
           </div>
-          <div className="rounded-2xl bg-white/[0.08] px-3.5 py-3">
-            <p className="text-xs font-medium text-brand-200">{t("home.youOwe")}</p>
+          <div className="rounded-2xl bg-white/[0.08] dark:bg-black/30 dark:border dark:border-white/[0.06] px-3.5 py-3">
+            <p className="text-xs font-medium text-brand-200 dark:text-muted">{t("home.youOwe")}</p>
             <p className="num mt-0.5 text-lg font-bold text-owe-300">{formatMoney(owe[main] ?? 0, main, lang)}</p>
           </div>
         </div>
 
         {others.length > 0 && (
-          <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-brand-200">
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-brand-200 dark:text-muted">
             {t("home.otherCurrencies")}
             {others.map(([cur, v]) => (
               <span
                 key={cur}
-                className={`num rounded-full bg-white/[0.08] px-2.5 py-1 font-bold ${v > 0 ? "text-owed-300" : "text-owe-300"}`}
+                className={`num rounded-full bg-white/[0.08] dark:bg-black/30 dark:border dark:border-white/[0.06] px-2.5 py-1 font-bold ${v > 0 ? "text-owed-300" : "text-owe-300"}`}
               >
                 {formatMoney(v, cur, lang, { signed: true })}
               </span>
