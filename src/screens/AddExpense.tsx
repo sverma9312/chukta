@@ -1,15 +1,34 @@
-import { CaretRightIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
+import {
+  CaretRightIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  MinusIcon,
+  PlusIcon,
+  TrashIcon,
+  UsersThreeIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { formatMoney, minorDigits, parseAmount } from "../../shared/money";
 import { exactSplitIsValid, splitByPercent, splitByWeights, splitEqual } from "../../shared/split";
-import { CATEGORIES, type Category, type Expense, type GroupDetail, type SplitMode } from "../../shared/types";
+import {
+  CATEGORIES,
+  type Category,
+  type Expense,
+  type GroupDetail,
+  type GroupSummary,
+  type SplitMode,
+} from "../../shared/types";
 import { Avatar } from "../components/Avatar";
 import { Chip, Field, Segmented, inputBase, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote, Loading, Sheet } from "../components/feedback";
 import { CATEGORY_ICONS, GroupIcon } from "../components/icons";
+import { Money } from "../components/Money";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
@@ -563,6 +582,56 @@ export function ExpenseScreen() {
   );
 }
 
+function DestinationGroupRow({
+  group,
+  isSettled,
+  onClick,
+}: {
+  group: GroupSummary;
+  isSettled?: boolean;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation();
+  const lines = Object.entries(group.mine).sort(([a], [b]) =>
+    a === group.currency ? -1 : b === group.currency ? 1 : a.localeCompare(b),
+  );
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-canvas/60"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <GroupIcon type={group.type} />
+          <div className="truncate">
+            <p className="truncate font-bold text-ink">{group.name}</p>
+            <p className="text-xs text-muted">{t("common.members", { count: group.memberCount })}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {isSettled || lines.length === 0 ? (
+            <span className="text-xs font-semibold text-muted">{t("balance.settled")}</span>
+          ) : (
+            <div className="text-right text-xs">
+              {lines.map(([cur, v]) => (
+                <div key={cur}>
+                  <span className={v > 0 ? "block text-[10px] text-owed-700" : "block text-[10px] text-owe-600"}>
+                    {t(v > 0 ? "balance.getBack" : "balance.owe")}
+                  </span>
+                  <Money minor={Math.abs(v)} currency={cur} tone={v > 0 ? "owed" : "owe"} className="font-bold" />
+                </div>
+              ))}
+            </div>
+          )}
+          <CaretRightIcon size={16} className="ml-1 shrink-0 text-muted" />
+        </div>
+      </button>
+    </li>
+  );
+}
+
 /** /expense/new: Choose between adding in an existing group or splitting with a friend / quick split */
 export function NewExpenseRedirect() {
   const { t } = useTranslation();
@@ -571,6 +640,7 @@ export function NewExpenseRedirect() {
   const me = useUser();
   const groups = useGroups();
   const createGroup = useCreateGroup();
+  const [showSettled, setShowSettled] = useState(false);
 
   const initialTab = params.get("tab") === "friend" ? "friend" : "group";
   const [tab, setTab] = useState<"group" | "friend">(initialTab);
@@ -582,6 +652,10 @@ export function NewExpenseRedirect() {
   const [currency, setCurrency] = useState(me.currency);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+
+  const allGroups = groups.data ?? [];
+  const activeGroups = allGroups.filter((g) => Object.values(g.mine).some((v) => v !== 0));
+  const settledGroups = allGroups.filter((g) => Object.values(g.mine).every((v) => v === 0));
 
   const addFriendRow = () => {
     setFriends((prev) => [...prev, { id: String(Date.now()), name: "", email: "" }]);
@@ -639,7 +713,28 @@ export function NewExpenseRedirect() {
   return (
     <Screen back="/">
       <h1 className="mb-2 px-1 text-2xl font-extrabold tracking-tight">{t("expense.title")}</h1>
-      <p className="mb-4 px-1 text-sm text-muted">{t("expense.chooseDestination")}</p>
+      <div className="mb-4 flex items-center justify-between px-1">
+        <p className="text-sm text-muted">{t("expense.chooseDestination")}</p>
+        {tab === "group" && settledGroups.length > 0 && activeGroups.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowSettled((s) => !s)}
+            className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300"
+          >
+            {showSettled ? (
+              <>
+                <EyeSlashIcon size={14} weight="bold" />
+                {t("home.hideSettled")}
+              </>
+            ) : (
+              <>
+                <EyeIcon size={14} weight="bold" />
+                {t("home.showSettled", { count: settledGroups.length })}
+              </>
+            )}
+          </button>
+        )}
+      </div>
 
       <div className="mb-5">
         <Segmented
@@ -659,35 +754,89 @@ export function NewExpenseRedirect() {
       {tab === "group" ? (
         <div className="space-y-4">
           <Card className="overflow-hidden">
-            {!groups.data || groups.data.length === 0 ? (
+            {allGroups.length === 0 ? (
               <p className="p-4 text-center text-sm text-muted">{t("home.emptyTitle")}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {groups.data.map((g) => (
-                  <li key={g.id}>
-                    <button
-                      type="button"
+            ) : activeGroups.length > 0 ? (
+              <>
+                <ul className="divide-y divide-line">
+                  {activeGroups.map((g) => (
+                    <DestinationGroupRow
+                      key={g.id}
+                      group={g}
                       onClick={() => navigate(`/groups/${g.id}/expenses/new`)}
-                      className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-canvas/60"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <GroupIcon type={g.type} />
-                        <div className="truncate">
-                          <p className="truncate font-bold text-ink">{g.name}</p>
-                          <p className="text-xs text-muted">{t("common.members", { count: g.memberCount })}</p>
-                        </div>
-                      </div>
-                      <CaretRightIcon size={16} className="ml-2 shrink-0 text-muted" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                    />
+                  ))}
+                  {showSettled &&
+                    settledGroups.map((g) => (
+                      <DestinationGroupRow
+                        key={g.id}
+                        group={g}
+                        isSettled
+                        onClick={() => navigate(`/groups/${g.id}/expenses/new`)}
+                      />
+                    ))}
+                </ul>
+                {settledGroups.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSettled((s) => !s)}
+                    className="flex w-full items-center justify-center gap-1.5 border-t border-line py-3 text-xs font-bold text-muted transition hover:bg-canvas/50 hover:text-ink"
+                  >
+                    {showSettled ? (
+                      <>
+                        <EyeSlashIcon size={14} weight="bold" />
+                        {t("home.hideSettled")}
+                      </>
+                    ) : (
+                      <>
+                        <EyeIcon size={14} weight="bold" />
+                        {t("home.showSettled", { count: settledGroups.length })}
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
+            ) : showSettled ? (
+              <>
+                <ul className="divide-y divide-line">
+                  {settledGroups.map((g) => (
+                    <DestinationGroupRow
+                      key={g.id}
+                      group={g}
+                      isSettled
+                      onClick={() => navigate(`/groups/${g.id}/expenses/new`)}
+                    />
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setShowSettled(false)}
+                  className="flex w-full items-center justify-center gap-1.5 border-t border-line py-3 text-xs font-bold text-muted transition hover:bg-canvas/50 hover:text-ink"
+                >
+                  <EyeSlashIcon size={14} weight="bold" />
+                  {t("home.hideSettled")}
+                </button>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
+                <CheckCircleIcon size={40} weight="duotone" className="text-owed-700 dark:text-owed-300" />
+                <p className="mt-2 text-sm font-bold text-ink">{t("home.allGroupsSettledTitle")}</p>
+                <p className="mt-0.5 text-xs text-muted">{t("home.allGroupsSettledText")}</p>
+                <button
+                  type="button"
+                  onClick={() => setShowSettled(true)}
+                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-4 py-1.5 text-xs font-bold text-brand-800 transition hover:bg-brand-50 active:scale-95 dark:text-brand-300"
+                >
+                  <EyeIcon size={14} weight="bold" />
+                  {t("home.showSettled", { count: settledGroups.length })}
+                </button>
+              </div>
             )}
           </Card>
 
           <Link
             to="/groups/new"
-            className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-brand-800 hover:border-brand-300"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-surface py-3 text-sm font-bold text-brand-800 hover:border-brand-300 dark:text-brand-300"
           >
             <PlusIcon size={18} weight="bold" />
             {t("groups.create")}
