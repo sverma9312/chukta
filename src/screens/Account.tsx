@@ -2,6 +2,7 @@ import {
   CaretRightIcon,
   ChatCircleDotsIcon,
   CheckIcon,
+  DeviceMobileIcon,
   PencilSimpleIcon,
   ShieldCheckIcon,
   SignOutIcon,
@@ -15,6 +16,7 @@ import { Segmented, Switch } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
 import { FeedbackSheet } from "../components/FeedbackSheet";
+import { InstallPwaSheet } from "../components/InstallPwaSheet";
 import { PrivacyPolicySheet } from "../components/PrivacyPolicySheet";
 import { Card, Screen, SectionTitle } from "../components/Screen";
 import { useSignOut, useUpdateMe, useUser } from "../lib/queries";
@@ -37,6 +39,7 @@ export function Account() {
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [installPwaOpen, setInstallPwaOpen] = useState(false);
 
   const saveName = () => {
     const next = name.trim();
@@ -179,6 +182,26 @@ export function Account() {
         ))}
       </Card>
 
+      <SectionTitle>{t("account.appExperience")}</SectionTitle>
+      <Card className="divide-y divide-line overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setInstallPwaOpen(true)}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-canvas/60 active:bg-canvas"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300">
+              <DeviceMobileIcon size={18} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-ink">{t("account.installPwa")}</p>
+              <p className="text-xs text-muted truncate">{t("account.installPwaHelp")}</p>
+            </div>
+          </div>
+          <CaretRightIcon size={16} weight="bold" className="shrink-0 text-muted" />
+        </button>
+      </Card>
+
       <SectionTitle>{t("account.supportAndFeedback")}</SectionTitle>
       <Card className="divide-y divide-line overflow-hidden">
         <button
@@ -242,6 +265,8 @@ export function Account() {
       <FeedbackSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={me} />
 
       <PrivacyPolicySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+
+      <InstallPwaSheet open={installPwaOpen} onClose={() => setInstallPwaOpen(false)} />
     </Screen>
   );
 }
