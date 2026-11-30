@@ -13,6 +13,7 @@ import type {
   User,
 } from "../../shared/types";
 import { ApiError, api, queryClient } from "./api";
+import { getCachedQuery } from "./offlineDb";
 import {
   deleteOfflineExpense,
   deleteOfflineSettlement,
@@ -28,17 +29,22 @@ export function useConfig() {
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
-    queryFn: () =>
-      api<User>("GET", "/me").catch((err: unknown) => {
+    queryFn: async () => {
+      try {
+        return await api<User>("GET", "/me");
+      } catch (err: unknown) {
         if (err instanceof ApiError) {
           if (err.status === 401) return null;
           if (err.status === 0) {
             const cached = queryClient.getQueryData<User>(["me"]);
             if (cached) return cached;
+            const idb = await getCachedQuery<User>("me");
+            if (idb) return idb;
           }
         }
         throw err;
-      }),
+      }
+    },
     staleTime: 5 * 60_000,
   });
 }
@@ -79,28 +85,39 @@ export function useUpdateMe() {
 export function useGroups() {
   return useQuery({
     queryKey: ["groups"],
-    queryFn: () =>
-      api<GroupSummary[]>("GET", "/groups").catch((err: unknown) => {
+    queryFn: async () => {
+      try {
+        return await api<GroupSummary[]>("GET", "/groups");
+      } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 0) {
           const cached = queryClient.getQueryData<GroupSummary[]>(["groups"]);
           if (cached) return cached;
+          const idb = await getCachedQuery<GroupSummary[]>("groups");
+          if (idb) return idb;
+          return [];
         }
         throw err;
-      }),
+      }
+    },
   });
 }
 
 export function useGroup(id: string | undefined) {
   return useQuery({
     queryKey: ["group", id],
-    queryFn: () =>
-      api<GroupDetail>("GET", `/groups/${id}`).catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 0) {
+    queryFn: async () => {
+      try {
+        return await api<GroupDetail>("GET", `/groups/${id}`);
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 0 && id) {
           const cached = queryClient.getQueryData<GroupDetail>(["group", id]);
           if (cached) return cached;
+          const idb = await getCachedQuery<GroupDetail>(`group:${id}`);
+          if (idb) return idb;
         }
         throw err;
-      }),
+      }
+    },
     enabled: id !== undefined,
   });
 }
@@ -108,14 +125,20 @@ export function useGroup(id: string | undefined) {
 export function useActivity() {
   return useQuery({
     queryKey: ["activity"],
-    queryFn: () =>
-      api<ActivityItem[]>("GET", "/activity").catch((err: unknown) => {
+    queryFn: async () => {
+      try {
+        return await api<ActivityItem[]>("GET", "/activity");
+      } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 0) {
           const cached = queryClient.getQueryData<ActivityItem[]>(["activity"]);
           if (cached) return cached;
+          const idb = await getCachedQuery<ActivityItem[]>("activity");
+          if (idb) return idb;
+          return [];
         }
         throw err;
-      }),
+      }
+    },
   });
 }
 
@@ -126,14 +149,20 @@ export function useInvite(token: string) {
 export function useFriends() {
   return useQuery({
     queryKey: ["friends"],
-    queryFn: () =>
-      api<FriendSuggestion[]>("GET", "/friends").catch((err: unknown) => {
+    queryFn: async () => {
+      try {
+        return await api<FriendSuggestion[]>("GET", "/friends");
+      } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 0) {
           const cached = queryClient.getQueryData<FriendSuggestion[]>(["friends"]);
           if (cached) return cached;
+          const idb = await getCachedQuery<FriendSuggestion[]>("friends");
+          if (idb) return idb;
+          return [];
         }
         throw err;
-      }),
+      }
+    },
   });
 }
 

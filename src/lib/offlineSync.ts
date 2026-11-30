@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import type { Expense, ExpenseInput, GroupDetail, GroupSummary, Settlement, SettlementInput, User } from "../../shared/types";
+import type {
+  ActivityItem,
+  Expense,
+  ExpenseInput,
+  FriendSuggestion,
+  GroupDetail,
+  GroupSummary,
+  Settlement,
+  SettlementInput,
+  User,
+} from "../../shared/types";
 import { api, queryClient } from "./api";
 import {
   addOutboxAction,
@@ -173,7 +183,7 @@ export function initOfflineSupport(client: QueryClient): void {
     }
   });
 
-  // 3. Keep IndexedDB updated whenever queries finish successfully
+  // 3. Keep IndexedDB updated whenever queries finish successfully, and prefetch related tabs
   client.getQueryCache().subscribe((event) => {
     if (event.type === "updated" && event.action.type === "success") {
       const qKey = event.query.queryKey;
@@ -182,8 +192,19 @@ export function initOfflineSupport(client: QueryClient): void {
 
       if (qKey[0] === "me") {
         void saveCachedQuery("me", data);
+        // Pre-cache activity and friends so all bottom navigation tabs work offline immediately
+        if (typeof navigator !== "undefined" && navigator.onLine) {
+          void client.prefetchQuery({ queryKey: ["activity"], queryFn: () => api<ActivityItem[]>("GET", "/activity") });
+          void client.prefetchQuery({ queryKey: ["friends"], queryFn: () => api<FriendSuggestion[]>("GET", "/friends") });
+        }
       } else if (qKey[0] === "groups") {
         void saveCachedQuery("groups", data);
+        // Pre-cache group details for existing groups so clicking any group works offline
+        if (typeof navigator !== "undefined" && navigator.onLine && Array.isArray(data)) {
+          for (const g of (data as GroupSummary[]).slice(0, 15)) {
+            void client.prefetchQuery({ queryKey: ["group", g.id], queryFn: () => api<GroupDetail>("GET", `/groups/${g.id}`) });
+          }
+        }
       } else if (qKey[0] === "group" && typeof qKey[1] === "string") {
         void saveCachedQuery(`group:${qKey[1]}`, data);
       } else if (qKey[0] === "activity") {
