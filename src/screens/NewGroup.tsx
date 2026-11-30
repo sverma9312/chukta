@@ -2,28 +2,34 @@ import { CheckIcon } from "@phosphor-icons/react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { GROUP_TYPES, type GroupType } from "../../shared/types";
+import { GROUP_TYPES, isGroupSettled, type GroupType } from "../../shared/types";
 import { Field, inputClass } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
 import { GROUP_ICONS } from "../components/icons";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
 import { cn } from "../lib/format";
-import { useCreateGroup, useUser } from "../lib/queries";
+import { useCreateGroup, useGroups, useUser } from "../lib/queries";
 
 export function NewGroup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const me = useUser();
   const create = useCreateGroup();
+  const groupsQuery = useGroups();
   const [name, setName] = useState("");
   const [type, setType] = useState<GroupType>("trip");
   const [currency, setCurrency] = useState(me.currency);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
+  const existingActive = (groupsQuery.data ?? [])
+    .filter((g) => !isGroupSettled(g))
+    .find((g) => g.name.trim().toLowerCase() === name.trim().toLowerCase());
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (existingActive) return;
     create.mutate(
       {
         name: name.trim(),
@@ -52,6 +58,11 @@ export function NewGroup() {
             placeholder={t("groups.namePlaceholder")}
             className={inputClass}
           />
+          {existingActive && (
+            <p className="mt-1.5 text-xs font-semibold text-owe-600">
+              {t("errors.active_group_name_exists", { name: existingActive.name })}
+            </p>
+          )}
         </Field>
 
         <h2 className="mb-2 mt-6 px-1 text-sm font-semibold text-muted">{t("groups.typeLabel")}</h2>
@@ -106,7 +117,7 @@ export function NewGroup() {
 
         <div className="mt-8 space-y-3">
           <ErrorNote error={create.error} />
-          <PrimaryButton type="submit" disabled={name.trim() === "" || create.isPending}>
+          <PrimaryButton type="submit" disabled={name.trim() === "" || Boolean(existingActive) || create.isPending}>
             <CheckIcon size={20} weight="bold" />
             {t("groups.createButton")}
           </PrimaryButton>

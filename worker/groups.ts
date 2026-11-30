@@ -59,6 +59,78 @@ export async function loadMembers(db: D1Database, groupId: string): Promise<Memb
   return results.map((r) => ({ id: r.id, name: r.name, email: r.user_id ? null : r.email, userId: r.user_id, avatar: r.avatar ?? null }));
 }
 
+/**
+ * Checks if the user is already a member of an active (non-deleted, unsettled) group
+ * with the given name (case-insensitive, trimmed).
+ */
+export async function findActiveGroupWithName(
+  db: D1Database,
+  userId: string,
+  name: string,
+  excludeGroupId?: string,
+): Promise<{ exists: boolean; id?: string; name?: string }> {
+  const trimmed = name.trim();
+  if (!trimmed) return { exists: false };
+
+  const { results: matchingGroups } = await db
+    .prepare(
+      `SELECT g.id, g.name,
+              (SELECT COUNT(*) FROM settlements WHERE group_id = g.id AND deleted_at IS NULL) AS settlement_count
+       FROM groups g
+       JOIN group_members m ON m.group_id = g.id AND m.user_id = ?1
+       WHERE g.deleted_at IS NULL
+         AND LOWER(TRIM(g.name)) = LOWER(?2)
+         AND (?3 IS NULL OR g.id != ?3)`,
+    )
+    .bind(userId, trimmed, excludeGroupId ?? null)
+    .all<{ id: string; name: string; settlement_count: number }>();
+
+  if (matchingGroups.length === 0) return { exists: false };
+
+  for (const grp of matchingGroups) {
+    if (grp.settlement_count === 0) {
+      return { exists: true, id: grp.id, name: grp.name };
+    }
+
+    const [fromExp, fromPay] = await db.batch<{ currency: string; net: number }>([
+      db
+        .prepare(
+          `SELECT e.currency, SUM(s.paid - s.owed) AS net
+           FROM expense_shares s
+           JOIN expenses e ON e.id = s.expense_id
+           JOIN group_members m ON m.id = s.member_id
+           WHERE m.user_id = ?1 AND e.group_id = ?2 AND e.deleted_at IS NULL
+           GROUP BY e.currency`,
+        )
+        .bind(userId, grp.id),
+      db
+        .prepare(
+          `SELECT st.currency,
+                  SUM(CASE WHEN fm.user_id = ?1 THEN st.amount ELSE -st.amount END) AS net
+           FROM settlements st
+           JOIN group_members fm ON fm.id = st.from_member
+           JOIN group_members tm ON tm.id = st.to_member
+           WHERE st.group_id = ?2 AND st.deleted_at IS NULL AND (fm.user_id = ?1 OR tm.user_id = ?1)
+           GROUP BY st.currency`,
+        )
+        .bind(userId, grp.id),
+    ]);
+
+    const perCurrency: Record<string, number> = {};
+    for (const r of [...fromExp.results, ...fromPay.results]) {
+      perCurrency[r.currency] = (perCurrency[r.currency] ?? 0) + r.net;
+    }
+
+    const isSettled = Object.values(perCurrency).every((v) => v === 0);
+    if (!isSettled) {
+      return { exists: true, id: grp.id, name: grp.name };
+    }
+  }
+
+  return { exists: false };
+}
+
+
 export const groups = new Hono<AppEnv>();
 
 groups.get("/friends", async (c) => {
@@ -178,6 +250,12 @@ groups.post("/groups", async (c) => {
 
   const db = c.env.DB;
   const user = c.var.user;
+
+  const activeGroup = await findActiveGroupWithName(db, user.id, name);
+  if (activeGroup.exists) {
+    throw new ApiError(409, "active_group_name_exists", { name: activeGroup.name || name });
+  }
+
   const id = newId();
   const now = Date.now();
   await db.batch([
@@ -269,6 +347,14 @@ groups.patch("/groups/:id", async (c) => {
   const g = await loadGroup(c, c.req.param("id"));
   const body = await readJson(c);
   const name = body.name === undefined ? g.name : str(body.name, 60);
+
+  if (body.name !== undefined && name.trim().toLowerCase() !== g.name.trim().toLowerCase()) {
+    const activeGroup = await findActiveGroupWithName(c.env.DB, c.var.user.id, name, g.id);
+    if (activeGroup.exists) {
+      throw new ApiError(409, "active_group_name_exists", { name: activeGroup.name || name });
+    }
+  }
+
   const type = body.type === undefined ? g.type : oneOf(body.type, GROUP_TYPES);
   const currency = body.currency === undefined ? g.currency : str(body.currency, 3);
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");

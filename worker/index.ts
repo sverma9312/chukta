@@ -29,7 +29,7 @@ app.route("/", feedback);
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 app.onError((err, c) => {
-  if (err instanceof ApiError) return c.json({ error: err.code }, err.status);
+  if (err instanceof ApiError) return c.json({ error: err.code, ...(err.data ?? {}) }, err.status);
   console.error(err);
   return c.json({ error: "server_error" }, 500);
 });

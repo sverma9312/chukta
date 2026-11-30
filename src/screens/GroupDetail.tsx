@@ -661,6 +661,10 @@ function GroupView({ group }: { group: Group }) {
         </div>
       </div>
 
+      <div className="mt-3 empty:hidden">
+        <ErrorNote error={update.error} />
+      </div>
+
       <Card className="mt-5 p-4">
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">

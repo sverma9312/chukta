@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { ActivityData, ActivityItem, ActivityType } from "../shared/types";
 import { queueNotifications } from "./email";
 import { ApiError, newId, type AppEnv, type Ctx } from "./env";
+import { findActiveGroupWithName } from "./groups";
 
 /**
  * Prepare an activity-feed entry for the signed-in user's action. Run `stmt`
@@ -136,6 +137,16 @@ activity.post("/activity/:id/revert", async (c) => {
   const d = JSON.parse(actRow.data) as ActivityData;
 
   if (actRow.type === "group_deleted") {
+    const grp = await c.env.DB.prepare("SELECT name FROM groups WHERE id = ?")
+      .bind(actRow.group_id)
+      .first<{ name: string }>();
+    const groupName = grp?.name ?? d.name;
+    if (groupName) {
+      const conflict = await findActiveGroupWithName(c.env.DB, user.id, groupName, actRow.group_id);
+      if (conflict.exists) {
+        throw new ApiError(409, "active_group_name_exists", { name: conflict.name || groupName });
+      }
+    }
     await c.env.DB.prepare("UPDATE groups SET deleted_at = NULL WHERE id = ?").bind(actRow.group_id).run();
     return c.json({ ok: true, type: actRow.type, id: actRow.group_id });
   }

@@ -32,7 +32,7 @@ import { ErrorNote, Loading, Sheet } from "../components/feedback";
 import { CATEGORY_ICONS, GroupIcon } from "../components/icons";
 import { Money } from "../components/Money";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
-import { api } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
 import { useCreateGroup, useDeleteExpense, useFriends, useGroups, useSaveExpense, useUser } from "../lib/queries";
 import { GroupLoader, useMemberName } from "./GroupDetail";
@@ -712,6 +712,16 @@ export function NewExpenseRedirect() {
           ? validFriends[0]!.name.trim()
           : validFriends.map((f) => f.name.trim()).join(", ");
 
+      // If an active (unsettled) group with this friend/name already exists, reuse it directly!
+      const existingActiveGroup = activeGroups.find(
+        (g) => g.name.trim().toLowerCase() === groupName.toLowerCase(),
+      );
+
+      if (existingActiveGroup) {
+        navigate(`/groups/${existingActiveGroup.id}/expenses/new`, { replace: true });
+        return;
+      }
+
       const { id: groupId } = await createGroup.mutateAsync({
         name: groupName,
         type: "other",
@@ -727,8 +737,13 @@ export function NewExpenseRedirect() {
       }
 
       navigate(`/groups/${groupId}/expenses/new`, { replace: true });
-    } catch {
-      setErrorMsg(t("errors.generic"));
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        const key = `errors.${err.code}`;
+        setErrorMsg(t(key as "errors.generic", (err.data ?? {}) as Record<string, string | number>));
+      } else {
+        setErrorMsg(t("errors.generic"));
+      }
       setIsCreating(false);
     }
   };

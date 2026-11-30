@@ -9,8 +9,13 @@ import { LogoArcs } from "./Logo";
 export function useErrorText() {
   const { t, i18n } = useTranslation();
   return (error: unknown): string => {
-    const key = error instanceof ApiError ? `errors.${error.code}` : "";
-    return key && i18n.exists(key) ? t(key as "errors.generic") : t("errors.generic");
+    if (error instanceof ApiError) {
+      const key = `errors.${error.code}`;
+      if (i18n.exists(key)) {
+        return t(key as "errors.generic", (error.data ?? {}) as Record<string, string | number>);
+      }
+    }
+    return t("errors.generic");
   };
 }
 

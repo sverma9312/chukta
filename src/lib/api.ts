@@ -5,10 +5,12 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    public data?: Record<string, unknown>,
   ) {
     super(code);
   }
 }
+
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,11 +32,12 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   } catch {
     throw new ApiError(0, "offline");
   }
-  const data = (await res.json().catch(() => null)) as { error?: string } | null;
+  const data = (await res.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
   if (!res.ok) {
     // The session ended elsewhere (expired or signed out): send them to sign in.
     if (res.status === 401 && path !== "/me") queryClient.setQueryData(["me"], null);
-    throw new ApiError(res.status, data?.error ?? "server_error");
+    const { error, ...rest } = data ?? {};
+    throw new ApiError(res.status, error ?? "server_error", rest);
   }
   return data as T;
 }

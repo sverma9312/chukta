@@ -56,6 +56,7 @@ const hi: Messages = {
     member_not_found: "सदस्य नहीं मिला।",
     already_claimed: "यह सदस्य पहले ही जुड़ चुका है।",
     invite_not_found: "न्योता लिंक अमान्य या समाप्त हो गया है।",
+    active_group_name_exists: "आपके पास पहले से ही “{{name}}” नाम का एक सक्रिय ग्रुप मौजूद है।",
     not_signed_in: "जारी रखने के लिए कृपया साइन इन करें।",
     google_login_unavailable: "Google साइन-इन अभी उपलब्ध नहीं है।",
     email_login_unavailable: "ईमेल लॉगिन अभी उपलब्ध नहीं है।",

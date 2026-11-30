@@ -54,6 +54,7 @@ const en = {
     member_not_found: "Member not found.",
     already_claimed: "This seat has already been claimed.",
     invite_not_found: "Invite link is invalid or expired.",
+    active_group_name_exists: "You already have an active group named “{{name}}”.",
     not_signed_in: "Please sign in to continue.",
     google_login_unavailable: "Google sign-in is temporarily unavailable.",
     email_login_unavailable: "Email login is temporarily unavailable.",
