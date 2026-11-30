@@ -186,3 +186,12 @@ export interface ActivityItem {
   data: ActivityData;
   createdAt: number;
 }
+
+export type FeedbackType = "suggestion" | "bug" | "query";
+
+export interface FeedbackInput {
+  type: FeedbackType;
+  subject: string;
+  message: string;
+}
+

@@ -23,11 +23,21 @@ async function sentToday(env: Bindings): Promise<number> {
   return row?.count ?? 0;
 }
 
-async function send(env: Bindings, to: string, mail: { subject: string; html: string; text: string }): Promise<boolean> {
+async function send(
+  env: Bindings,
+  to: string,
+  mail: { subject: string; html: string; text: string; replyTo?: string },
+): Promise<boolean> {
+  const { replyTo, ...restMail } = mail;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], ...mail }),
+    body: JSON.stringify({
+      from: env.EMAIL_FROM,
+      to: [to],
+      ...restMail,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
   }).catch((err: unknown) => {
     console.error("email request failed", err);
     return null;
@@ -278,3 +288,48 @@ export async function sendDigests(env: Bindings): Promise<void> {
     }
   }
 }
+
+export const SUPPORT_EMAIL = "contact@nextai-apps.com";
+
+export async function sendFeedbackEmail(
+  env: Bindings,
+  user: { id: string; email: string; name: string },
+  feedback: { type: string; subject: string; message: string },
+): Promise<boolean> {
+  if (!emailConfigured(env)) {
+    console.warn("Resend not configured; logging feedback:", feedback);
+    return true;
+  }
+
+  const typeLabels: Record<string, string> = {
+    suggestion: "Suggestion",
+    bug: "Bug Report",
+    query: "Question / Support",
+  };
+  const typeLabel = typeLabels[feedback.type] || feedback.type;
+  const emailSubject = `[Chukta Feedback - ${typeLabel}] ${feedback.subject.trim()}`;
+
+  const bodyHtml = `
+<div style="background-color:#F5F4F9;border-radius:12px;padding:16px 20px;margin-bottom:20px;">
+  <p style="margin:0 0 8px;font-size:14px;color:#6B6A7A;"><strong>Type:</strong> <span style="display:inline-block;padding:2px 8px;background:#E7E5F8;color:#2B2A7A;border-radius:6px;font-weight:600;">${esc(typeLabel)}</span></p>
+  <p style="margin:0 0 8px;font-size:14px;color:#6B6A7A;"><strong>User:</strong> ${esc(user.name)} (${esc(user.email)})</p>
+  <p style="margin:0;font-size:13px;color:#8F8E9C;"><strong>User ID:</strong> ${esc(user.id)}</p>
+</div>
+<div style="background-color:#FFFFFF;border:1px solid #E1E0EA;border-radius:12px;padding:20px;margin-bottom:20px;">
+  <h3 style="margin:0 0 12px;font-size:16px;font-weight:700;color:#16152B;">${esc(feedback.subject.trim())}</h3>
+  <div style="white-space:pre-wrap;line-height:1.6;font-size:15px;color:#2A2938;">${esc(feedback.message.trim())}</div>
+</div>
+<p style="font-size:12px;color:#8F8E9C;margin:0;">Submitted via Chukta Web App · Sent to ${SUPPORT_EMAIL}</p>
+`;
+
+  const html = layout("en", bodyHtml, "You can reply directly to this email to contact the user.");
+  const text = `[Chukta Feedback - ${typeLabel}]\n\nSubject: ${feedback.subject.trim()}\nFrom: ${user.name} (${user.email})\nUser ID: ${user.id}\n\nMessage:\n${feedback.message.trim()}\n\nReply directly to ${user.email} to respond.`;
+
+  return send(env, SUPPORT_EMAIL, {
+    subject: emailSubject,
+    html,
+    text,
+    replyTo: user.email,
+  });
+}
+

@@ -3,6 +3,7 @@ import type {
   ActivityItem,
   AppConfig,
   ExpenseInput,
+  FeedbackInput,
   FriendSuggestion,
   GroupDetail,
   GroupSummary,
@@ -199,3 +200,10 @@ export function useDeleteSettlement(groupId: string) {
     onSuccess: () => refresh(groupId),
   });
 }
+
+export function useSendFeedback() {
+  return useMutation({
+    mutationFn: (data: FeedbackInput) => api<{ ok: boolean }>("POST", "/feedback", data),
+  });
+}
+

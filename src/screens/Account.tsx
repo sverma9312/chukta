@@ -1,4 +1,12 @@
-import { CheckIcon, PencilSimpleIcon, SignOutIcon, XIcon } from "@phosphor-icons/react";
+import {
+  CaretRightIcon,
+  ChatCircleDotsIcon,
+  CheckIcon,
+  PencilSimpleIcon,
+  ShieldCheckIcon,
+  SignOutIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "../components/Avatar";
@@ -6,6 +14,8 @@ import { AvatarPicker } from "../components/AvatarPicker";
 import { Segmented, Switch } from "../components/controls";
 import { CurrencyPicker } from "../components/CurrencyPicker";
 import { ErrorNote } from "../components/feedback";
+import { FeedbackSheet } from "../components/FeedbackSheet";
+import { PrivacyPolicySheet } from "../components/PrivacyPolicySheet";
 import { Card, Screen, SectionTitle } from "../components/Screen";
 import { useSignOut, useUpdateMe, useUser } from "../lib/queries";
 import { useTheme } from "../lib/theme";
@@ -25,6 +35,8 @@ export function Account() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [name, setName] = useState(me.name);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const saveName = () => {
     const next = name.trim();
@@ -167,6 +179,43 @@ export function Account() {
         ))}
       </Card>
 
+      <SectionTitle>{t("account.supportAndFeedback")}</SectionTitle>
+      <Card className="divide-y divide-line overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setFeedbackOpen(true)}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-canvas/60 active:bg-canvas"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300">
+              <ChatCircleDotsIcon size={18} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-ink">{t("account.supportAndFeedback")}</p>
+              <p className="text-xs text-muted truncate">{t("account.supportAndFeedbackHelp")}</p>
+            </div>
+          </div>
+          <CaretRightIcon size={16} weight="bold" className="shrink-0 text-muted" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPrivacyOpen(true)}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-canvas/60 active:bg-canvas"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300">
+              <ShieldCheckIcon size={18} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-ink">{t("account.privacyPolicy")}</p>
+              <p className="text-xs text-muted truncate">{t("account.privacyPolicyHelp")}</p>
+            </div>
+          </div>
+          <CaretRightIcon size={16} weight="bold" className="shrink-0 text-muted" />
+        </button>
+      </Card>
+
       <button
         type="button"
         disabled={signOut.isPending}
@@ -189,6 +238,10 @@ export function Account() {
         }}
         isPending={update.isPending}
       />
+
+      <FeedbackSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={me} />
+
+      <PrivacyPolicySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </Screen>
   );
 }

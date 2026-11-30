@@ -301,8 +301,18 @@ const hi: Messages = {
       expense: "मुझसे जुड़े खर्च",
       payment: "मुझे मिले या मेरे दिए भुगतान",
     },
+    supportAndFeedback: "सहायता व प्रतिक्रिया",
+    supportAndFeedbackHelp: "सुझाव, समस्या रिपोर्ट और सवाल",
+    privacyPolicy: "गोपनीयता नीति",
+    privacyPolicyHelp: "पढ़ें कि आपका डेटा और निजता कैसे सुरक्षित है",
     signOut: "साइन आउट",
     free: "चुकता सभी के लिए मुफ़्त है।",
+  },
+  privacy: {
+    title: "गोपनीयता नीति",
+  },
+  feedback: {
+    title: "सहायता व प्रतिक्रिया",
   },
   theme: {
     label: "थीम",

@@ -300,8 +300,18 @@ const en = {
       expense: "Expenses that involve me",
       payment: "Payments to or from me",
     },
+    supportAndFeedback: "Support & feedback",
+    supportAndFeedbackHelp: "Suggestions, bug reports, and questions",
+    privacyPolicy: "Privacy policy",
+    privacyPolicyHelp: "Read how your data and privacy are protected",
     signOut: "Sign out",
     free: "Chukta is free for everyone.",
+  },
+  privacy: {
+    title: "Privacy Policy",
+  },
+  feedback: {
+    title: "Support & Feedback",
   },
   theme: {
     label: "Theme",

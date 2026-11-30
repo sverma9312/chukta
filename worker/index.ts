@@ -3,6 +3,7 @@ import { activity } from "./activity";
 import { auth, requireUser } from "./auth";
 import { sendDigests } from "./email";
 import { ApiError, type AppEnv, type Bindings } from "./env";
+import { feedback } from "./feedback";
 import { groups } from "./groups";
 import { ledger } from "./ledger";
 
@@ -23,6 +24,7 @@ app.use("*", requireUser);
 app.route("/", groups);
 app.route("/", ledger);
 app.route("/", activity);
+app.route("/", feedback);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
