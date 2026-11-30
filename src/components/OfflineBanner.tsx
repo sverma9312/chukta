@@ -1,23 +1,34 @@
 import { ArrowsClockwiseIcon, CheckCircleIcon, WifiSlashIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useOnlineStatus } from "../lib/offlineSync";
+import { onSyncSuccess, useOnlineStatus } from "../lib/offlineSync";
 
 export function OfflineBanner() {
   const { t } = useTranslation();
   const { isOnline, isSyncing, pendingCount } = useOnlineStatus();
   const [showSyncedToast, setShowSyncedToast] = useState(false);
-  const [prevSyncing, setPrevSyncing] = useState(false);
+  const [prevOnline, setPrevOnline] = useState(isOnline);
 
   useEffect(() => {
-    // When syncing transitions from true -> false while online, flash a temporary "All changes synced" confirmation
-    if (prevSyncing && !isSyncing && isOnline && pendingCount === 0) {
+    const unsub = onSyncSuccess(() => {
       setShowSyncedToast(true);
-      const timer = setTimeout(() => setShowSyncedToast(false), 3000);
+      const timer = setTimeout(() => setShowSyncedToast(false), 3500);
+      return () => clearTimeout(timer);
+    });
+    return () => {
+      unsub();
+    };
+  }, []);
+
+  useEffect(() => {
+    // Flash green banner when transitioning from offline to online
+    if (!prevOnline && isOnline) {
+      setShowSyncedToast(true);
+      const timer = setTimeout(() => setShowSyncedToast(false), 3500);
       return () => clearTimeout(timer);
     }
-    setPrevSyncing(isSyncing);
-  }, [isSyncing, isOnline, pendingCount, prevSyncing]);
+    setPrevOnline(isOnline);
+  }, [isOnline, prevOnline]);
 
   if (isOnline && !isSyncing && !showSyncedToast) {
     return null;
@@ -27,7 +38,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className={`relative z-40 flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-semibold shadow-sm transition-all duration-200 ${
+      className={`sticky top-0 z-50 flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-semibold shadow-md transition-all duration-200 ${
         showSyncedToast
           ? "bg-owed-700 text-white"
           : isSyncing

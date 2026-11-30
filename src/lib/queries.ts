@@ -18,6 +18,7 @@ import {
   deleteOfflineExpense,
   deleteOfflineSettlement,
   saveOfflineExpense,
+  saveOfflineGroup,
   saveOfflineSettlement,
 } from "./offlineSync";
 
@@ -178,9 +179,24 @@ function refresh(groupId?: string) {
 
 export function useCreateGroup() {
   return useMutation({
-    mutationFn: (g: { name: string; type: GroupType; currency: string; startDate?: string | null; endDate?: string | null }) =>
-      api<{ id: string }>("POST", "/groups", g),
-    onSuccess: () => refresh(),
+    mutationFn: async (g: { name: string; type: GroupType; currency: string; startDate?: string | null; endDate?: string | null }) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return saveOfflineGroup(queryClient, g);
+      }
+      try {
+        return await api<{ id: string }>("POST", "/groups", g);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          return saveOfflineGroup(queryClient, g);
+        }
+        throw err;
+      }
+    },
+    onSuccess: (data) => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        return refresh(data?.id);
+      }
+    },
   });
 }
 

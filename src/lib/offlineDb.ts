@@ -7,7 +7,14 @@ const DB_VERSION = 1;
 
 export interface OutboxAction {
   id: string;
-  type: "create_expense" | "update_expense" | "delete_expense" | "create_settlement" | "delete_settlement";
+  type:
+    | "create_group"
+    | "add_member"
+    | "create_expense"
+    | "update_expense"
+    | "delete_expense"
+    | "create_settlement"
+    | "delete_settlement";
   groupId: string;
   targetId?: string;
   payload?: any;
@@ -178,6 +185,26 @@ export async function removeOutboxAction(id: string): Promise<void> {
     tx.objectStore("outbox").delete(id);
   } catch (e) {
     console.warn("Failed to remove outbox action", e);
+  }
+}
+
+export async function updateOutboxGroupId(oldGroupId: string, newGroupId: string): Promise<void> {
+  try {
+    const db = await getDb();
+    const tx = db.transaction("outbox", "readwrite");
+    const store = tx.objectStore("outbox");
+    const req = store.getAll();
+    req.onsuccess = () => {
+      const items = (req.result || []) as OutboxAction[];
+      for (const item of items) {
+        if (item.groupId === oldGroupId) {
+          item.groupId = newGroupId;
+          store.put(item);
+        }
+      }
+    };
+  } catch (e) {
+    console.warn("Failed to update outbox groupId", e);
   }
 }
 

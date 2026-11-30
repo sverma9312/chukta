@@ -7,11 +7,12 @@ import type {
   FriendSuggestion,
   GroupDetail,
   GroupSummary,
+  GroupType,
   Settlement,
   SettlementInput,
   User,
 } from "../../shared/types";
-import { api, queryClient } from "./api";
+import { api, onNetworkError, onNetworkSuccess, queryClient } from "./api";
 import {
   addOutboxAction,
   getAllCachedQueries,
@@ -19,6 +20,7 @@ import {
   removeOutboxAction,
   saveCachedQuery,
   updateOutboxActionStatus,
+  updateOutboxGroupId,
 } from "./offlineDb";
 
 type SyncListener = () => void;
@@ -27,8 +29,34 @@ function notify() {
   listeners.forEach((l) => l());
 }
 
+type SyncSuccessListener = (count: number) => void;
+const syncSuccessListeners = new Set<SyncSuccessListener>();
+export function onSyncSuccess(fn: SyncSuccessListener) {
+  syncSuccessListeners.add(fn);
+  return () => syncSuccessListeners.delete(fn);
+}
+function notifySyncSuccess(count: number) {
+  syncSuccessListeners.forEach((fn) => fn(count));
+}
+
 let isSyncing = false;
 let pendingCount = 0;
+let globalOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+
+onNetworkError(() => {
+  if (globalOnline) {
+    globalOnline = false;
+    notify();
+  }
+});
+
+onNetworkSuccess(() => {
+  if (!globalOnline) {
+    globalOnline = true;
+    notify();
+    void syncOutbox(queryClient);
+  }
+});
 
 export async function refreshPendingCount(): Promise<number> {
   const actions = await getPendingOutboxActions();
@@ -38,16 +66,18 @@ export async function refreshPendingCount(): Promise<number> {
 }
 
 export function useOnlineStatus() {
-  const [online, setOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [online, setOnline] = useState(globalOnline);
   const [syncing, setSyncing] = useState(isSyncing);
   const [pending, setPending] = useState(pendingCount);
 
   useEffect(() => {
     const handleOnline = () => {
+      globalOnline = true;
       setOnline(true);
       void syncOutbox(queryClient);
     };
     const handleOffline = () => {
+      globalOnline = false;
       setOnline(false);
       void refreshPendingCount();
     };
@@ -56,6 +86,7 @@ export function useOnlineStatus() {
     window.addEventListener("offline", handleOffline);
 
     const updateState = () => {
+      setOnline(globalOnline);
       setSyncing(isSyncing);
       setPending(pendingCount);
     };
@@ -63,10 +94,26 @@ export function useOnlineStatus() {
 
     void refreshPendingCount();
 
+    // Heartbeat check for desktop browsers where navigator.onLine doesn't reliably fire on Wi-Fi reconnect
+    const timer = setInterval(() => {
+      if (!globalOnline) {
+        fetch("/sw.js", { method: "HEAD", cache: "no-store" })
+          .then((r) => {
+            if (r.ok && !globalOnline) {
+              globalOnline = true;
+              notify();
+              void syncOutbox(queryClient);
+            }
+          })
+          .catch(() => {});
+      }
+    }, 5000);
+
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       listeners.delete(updateState);
+      clearInterval(timer);
     };
   }, []);
 
@@ -88,13 +135,27 @@ export async function syncOutbox(client: QueryClient): Promise<void> {
   notify();
 
   const touchedGroupIds = new Set<string>();
+  let syncedCount = 0;
 
   try {
     for (const action of actions) {
       try {
         await updateOutboxActionStatus(action.id, "syncing");
 
-        if (action.type === "create_expense") {
+        if (action.type === "create_group") {
+          const res = await api<{ id: string }>("POST", "/groups", action.payload);
+          const serverGroupId = res.id;
+          await updateOutboxGroupId(action.groupId, serverGroupId);
+          const tempGroup = client.getQueryData<GroupDetail>(["group", action.groupId]);
+          if (tempGroup) {
+            client.removeQueries({ queryKey: ["group", action.groupId] });
+            client.setQueryData(["group", serverGroupId], { ...tempGroup, id: serverGroupId, pendingOffline: false });
+          }
+          touchedGroupIds.add(serverGroupId);
+        } else if (action.type === "add_member") {
+          await api("POST", `/groups/${action.groupId}/members`, action.payload);
+          touchedGroupIds.add(action.groupId);
+        } else if (action.type === "create_expense") {
           await api("POST", `/groups/${action.groupId}/expenses`, action.payload);
         } else if (action.type === "update_expense") {
           if (action.targetId) {
@@ -113,6 +174,7 @@ export async function syncOutbox(client: QueryClient): Promise<void> {
         }
 
         await removeOutboxAction(action.id);
+        syncedCount++;
         touchedGroupIds.add(action.groupId);
       } catch (err: any) {
         console.error("Failed to sync outbox action", action, err);
@@ -123,6 +185,10 @@ export async function syncOutbox(client: QueryClient): Promise<void> {
     isSyncing = false;
     await refreshPendingCount();
 
+    if (syncedCount > 0) {
+      notifySyncSuccess(syncedCount);
+    }
+
     // Re-fetch affected groups and feeds to reconcile with authoritative server state
     if (touchedGroupIds.size > 0) {
       void client.invalidateQueries({ queryKey: ["groups"] });
@@ -132,6 +198,113 @@ export async function syncOutbox(client: QueryClient): Promise<void> {
       }
     }
   }
+}
+
+/** Save a group created offline into local cache & outbox */
+export async function saveOfflineGroup(
+  client: QueryClient,
+  g: { name: string; type: GroupType; currency: string; startDate?: string | null; endDate?: string | null },
+): Promise<{ id: string }> {
+  const tempId = `offline_grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const me = client.getQueryData<User>(["me"]);
+  const myMemberId = `mem_me_${tempId}`;
+
+  const offlineGroup: GroupDetail = {
+    id: tempId,
+    name: g.name.trim(),
+    type: g.type,
+    currency: g.currency,
+    startDate: g.startDate ?? null,
+    endDate: g.endDate ?? null,
+    simplify: false,
+    inviteToken: tempId,
+    createdBy: me?.id ?? "me",
+    myMemberId,
+    members: [
+      {
+        id: myMemberId,
+        name: me?.name ?? "You",
+        email: me?.email ?? null,
+        userId: me?.id ?? null,
+      },
+    ],
+    expenses: [],
+    settlements: [],
+  };
+
+  const offlineSummary: GroupSummary = {
+    id: tempId,
+    name: g.name.trim(),
+    type: g.type,
+    currency: g.currency,
+    memberCount: 1,
+    mine: {},
+  };
+
+  // 1. Update TanStack Query
+  client.setQueryData(["group", tempId], offlineGroup);
+  client.setQueryData<GroupSummary[]>(["groups"], (prev = []) => [offlineSummary, ...prev]);
+
+  // 2. Persist to IndexedDB
+  await saveCachedQuery(`group:${tempId}`, offlineGroup);
+  const currentGroups = client.getQueryData<GroupSummary[]>(["groups"]) ?? [offlineSummary];
+  await saveCachedQuery("groups", currentGroups);
+
+  // 3. Add to Outbox
+  await addOutboxAction({
+    id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    type: "create_group",
+    groupId: tempId,
+    payload: g,
+  });
+
+  await refreshPendingCount();
+  return { id: tempId };
+}
+
+/** Add a member to a group offline into local cache & outbox */
+export async function saveOfflineMember(
+  client: QueryClient,
+  groupId: string,
+  name: string,
+  email?: string | null,
+): Promise<{ id: string }> {
+  const memberId = `mem_off_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  // Update group detail in cache
+  const group = client.getQueryData<GroupDetail>(["group", groupId]);
+  if (group) {
+    const updated: GroupDetail = {
+      ...group,
+      members: [
+        ...group.members,
+        {
+          id: memberId,
+          name: name.trim(),
+          email: email?.trim() || null,
+          userId: null,
+        },
+      ],
+    };
+    client.setQueryData(["group", groupId], updated);
+    await saveCachedQuery(`group:${groupId}`, updated);
+  }
+
+  // Update group summary memberCount
+  client.setQueryData<GroupSummary[]>(["groups"], (prev = []) =>
+    prev.map((g) => (g.id === groupId ? { ...g, memberCount: g.memberCount + 1 } : g)),
+  );
+
+  // Add to outbox
+  await addOutboxAction({
+    id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    type: "add_member",
+    groupId,
+    payload: { name: name.trim(), email: email?.trim() || undefined },
+  });
+
+  await refreshPendingCount();
+  return { id: memberId };
 }
 
 /** Pre-populate TanStack Query from IndexedDB cache on app launch */

@@ -32,8 +32,9 @@ import { ErrorNote, Loading, Sheet } from "../components/feedback";
 import { CATEGORY_ICONS, GroupIcon } from "../components/icons";
 import { Money } from "../components/Money";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
-import { ApiError, api } from "../lib/api";
+import { ApiError, api, queryClient } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
+import { saveOfflineMember } from "../lib/offlineSync";
 import { useCreateGroup, useDeleteExpense, useFriends, useGroups, useSaveExpense, useUser } from "../lib/queries";
 import { GroupLoader, useMemberName } from "./GroupDetail";
 
@@ -730,10 +731,22 @@ export function NewExpenseRedirect() {
 
       // Add each friend to the group
       for (const friend of validFriends) {
-        await api("POST", `/groups/${groupId}/members`, {
-          name: friend.name.trim(),
-          email: friend.email.trim() || undefined,
-        });
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          await saveOfflineMember(queryClient, groupId, friend.name, friend.email);
+        } else {
+          try {
+            await api("POST", `/groups/${groupId}/members`, {
+              name: friend.name.trim(),
+              email: friend.email.trim() || undefined,
+            });
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 0) {
+              await saveOfflineMember(queryClient, groupId, friend.name, friend.email);
+            } else {
+              throw err;
+            }
+          }
+        }
       }
 
       navigate(`/groups/${groupId}/expenses/new`, { replace: true });

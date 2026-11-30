@@ -12,11 +12,29 @@ export class ApiError extends Error {
 }
 
 
+type NetworkListener = () => void;
+const networkErrorListeners = new Set<NetworkListener>();
+const networkSuccessListeners = new Set<NetworkListener>();
+
+export function onNetworkError(fn: NetworkListener) {
+  networkErrorListeners.add(fn);
+  return () => networkErrorListeners.delete(fn);
+}
+
+export function onNetworkSuccess(fn: NetworkListener) {
+  networkSuccessListeners.add(fn);
+  return () => networkSuccessListeners.delete(fn);
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
       retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      networkMode: "always",
+    },
+    mutations: {
+      networkMode: "always",
     },
   },
 });
@@ -29,7 +47,9 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    networkSuccessListeners.forEach((fn) => fn());
   } catch {
+    networkErrorListeners.forEach((fn) => fn());
     throw new ApiError(0, "offline");
   }
   const data = (await res.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
