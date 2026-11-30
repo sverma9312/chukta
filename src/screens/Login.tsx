@@ -32,10 +32,35 @@ declare global {
 
 let googleScript: Promise<void> | null = null;
 function loadGoogleScript(): Promise<void> {
+  if (typeof window !== "undefined" && window.google?.accounts?.id) {
+    return Promise.resolve();
+  }
   googleScript ??= new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src*="accounts.google.com/gsi/client"]');
+    if (existing) {
+      if (window.google?.accounts?.id) {
+        resolve();
+        return;
+      }
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => {
+        googleScript = null;
+        reject(new Error("Google sign-in script failed to load"));
+      });
+      const timer = setInterval(() => {
+        if (window.google?.accounts?.id) {
+          clearInterval(timer);
+          resolve();
+        }
+      }, 30);
+      setTimeout(() => clearInterval(timer), 4000);
+      return;
+    }
+
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
+    script.defer = true;
     script.onload = () => resolve();
     script.onerror = () => {
       googleScript = null;
@@ -48,78 +73,107 @@ function loadGoogleScript(): Promise<void> {
 
 /** Google's own sign-in button; hands back an ID token that the server verifies. */
 function GoogleButton({ clientId, onCredential }: { clientId: string; onCredential: (credential: string) => void }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
-  const enHolder = useRef<HTMLDivElement>(null);
-  const hiHolder = useRef<HTMLDivElement>(null);
+  const buttonHolderRef = useRef<HTMLDivElement>(null);
+  const [isRendered, setIsRendered] = useState(false);
   const callback = useRef(onCredential);
   callback.current = onCredential;
 
+  // Track the configuration of the currently rendered button to prevent redundant re-renders
+  const renderedConfig = useRef<string>("");
+
+  const currentLang = i18n.language === "hi" ? "hi" : "en";
+  const theme = isDark ? "filled_black" : "outline";
+
   useEffect(() => {
     let cancelled = false;
+
     void loadGoogleScript().then(() => {
-      if (cancelled || !window.google) return;
+      if (cancelled || !window.google || !buttonHolderRef.current) return;
+
+      // 344px matches the max-w-sm card with p-5 padding (384 - 40 = 344).
+      // On narrow screens (e.g. 360px), clamp to container width.
+      const containerWidth = containerRef.current?.offsetWidth || 344;
+      const width = Math.min(Math.max(containerWidth, 200), 400);
+      const configKey = `${clientId}:${theme}:${currentLang}:${width}`;
+
+      // If already rendered with identical settings, do not wipe and reload the iframe!
+      if (renderedConfig.current === configKey) {
+        return;
+      }
+
       window.google.accounts.id.initialize({
         client_id: clientId,
         callback: (r) => callback.current(r.credential),
       });
 
-      // Google Identity Services requires width as a string (between 200 and 400).
-      // 344px matches the max-w-sm card with p-5 padding.
-      const width = String(Math.min(containerRef.current?.offsetWidth || 344, 400));
+      buttonHolderRef.current.replaceChildren();
+      window.google.accounts.id.renderButton(buttonHolderRef.current, {
+        type: "standard",
+        theme,
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        logo_alignment: "center",
+        width: String(width),
+        locale: currentLang,
+      });
 
-      if (enHolder.current) {
-        enHolder.current.replaceChildren();
-        window.google.accounts.id.renderButton(enHolder.current, {
-          type: "standard",
-          theme: isDark ? "filled_black" : "outline",
-          size: "large",
-          shape: "pill",
-          text: "continue_with",
-          logo_alignment: "center",
-          width,
-          locale: "en",
-        });
-      }
-
-      if (hiHolder.current) {
-        hiHolder.current.replaceChildren();
-        window.google.accounts.id.renderButton(hiHolder.current, {
-          type: "standard",
-          theme: isDark ? "filled_black" : "outline",
-          size: "large",
-          shape: "pill",
-          text: "continue_with",
-          logo_alignment: "center",
-          width,
-          locale: "hi",
-        });
-      }
+      renderedConfig.current = configKey;
+      setIsRendered(true);
     });
+
     return () => {
       cancelled = true;
     };
-  }, [clientId, isDark]);
-
-  const isHindi = i18n.language === "hi";
+  }, [clientId, theme, currentLang]);
 
   return (
     <div
       ref={containerRef}
       style={{ colorScheme: "light" }}
-      className="relative flex h-[40px] w-full items-center justify-center [color-scheme:light]"
+      className="relative flex h-[40px] w-full items-center justify-center overflow-hidden [color-scheme:light]"
     >
+      {/* Native skeleton placeholder matching Google's exact pill button until GIS renders */}
       <div
-        ref={enHolder}
-        className={`google-signin-wrapper absolute inset-0 flex h-[40px] w-full items-center justify-center transition-opacity duration-150 ${
-          !isHindi ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        aria-hidden={isRendered}
+        className={`absolute inset-0 flex h-[40px] w-full items-center justify-center gap-3 rounded-full border px-4 font-medium transition-opacity duration-200 select-none ${
+          isRendered ? "opacity-0 pointer-events-none" : "opacity-100"
+        } ${
+          isDark
+            ? "border-[#424242] bg-[#131314] text-[#E3E3E3]"
+            : "border-[#747775] bg-white text-[#1F1F1F]"
         }`}
-      />
+        style={{ fontFamily: '"Roboto", "Google Sans", sans-serif', fontSize: "14px" }}
+      >
+        <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24">
+          <path
+            fill="#4285F4"
+            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+          />
+        </svg>
+        <span className="font-medium tracking-tight">{t("login.google")}</span>
+      </div>
+
+      {/* Google GIS rendered button container */}
       <div
-        ref={hiHolder}
-        className={`google-signin-wrapper absolute inset-0 flex h-[40px] w-full items-center justify-center transition-opacity duration-150 ${
-          isHindi ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        ref={buttonHolderRef}
+        className={`google-signin-wrapper absolute inset-0 flex h-[40px] w-full items-center justify-center transition-opacity duration-200 ${
+          isRendered ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       />
     </div>
@@ -237,7 +291,7 @@ export function Login() {
         </div>
 
         <div className="rounded-card border border-line bg-surface p-5 shadow-card">
-          {config.isPending || me.isPending ? (
+          {config.isPending && !config.data ? (
             <Loading className="py-8" />
           ) : step === "email" ? (
             <div className="space-y-5">

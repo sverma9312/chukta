@@ -109,6 +109,16 @@
 }
 
 /* Ensure Google Identity Services button iframe is cleanly integrated */
+.google-signin-wrapper {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 40px !important;
+  width: 100% !important;
+}
+
 .google-signin-wrapper iframe {
   background-color: transparent !important;
   border: none !important;
