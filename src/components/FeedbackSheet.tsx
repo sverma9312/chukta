@@ -101,6 +101,56 @@ export function FeedbackSheet({
     }
   };
 
+  const getButtonLabel = () => {
+    switch (type) {
+      case "suggestion":
+        return isHi ? "सुझाव भेजें" : "Submit Suggestion";
+      case "bug":
+        return isHi ? "समस्या रिपोर्ट करें" : "Report Bug";
+      case "query":
+        return isHi ? "सवाल पूछें" : "Submit Question";
+    }
+  };
+
+  const getPendingLabel = () => {
+    switch (type) {
+      case "suggestion":
+        return isHi ? "सुझाव भेजा जा रहा है..." : "Submitting suggestion...";
+      case "bug":
+        return isHi ? "समस्या रिपोर्ट की जा रही है..." : "Reporting bug...";
+      case "query":
+        return isHi ? "सवाल भेजा जा रहा है..." : "Submitting question...";
+    }
+  };
+
+  const getSuccessTitle = () => {
+    switch (type) {
+      case "suggestion":
+        return isHi ? "सुझाव प्राप्त हुआ!" : "Suggestion Received!";
+      case "bug":
+        return isHi ? "समस्या रिपोर्ट प्राप्त हुई!" : "Bug Report Received!";
+      case "query":
+        return isHi ? "सवाल प्राप्त हुआ!" : "Question Received!";
+    }
+  };
+
+  const getSuccessMessage = () => {
+    switch (type) {
+      case "suggestion":
+        return isHi
+          ? `धन्यवाद! आपका सुझाव सीधे हमारी टीम (${SUPPORT_EMAIL}) को भेज दिया गया है। ऐसे विचार चुकता को बेहतर बनाने में मदद करते हैं। आवश्यकता पड़ने पर हम आपके ईमेल (${user.email}) पर संपर्क करेंगे।`
+          : `Thank you for your suggestion! Ideas like yours help improve Chukta. Your suggestion was sent directly to our team at ${SUPPORT_EMAIL}. We will get back to ${user.email} if needed.`;
+      case "bug":
+        return isHi
+          ? `समस्या रिपोर्ट करने के लिए धन्यवाद। हम इसकी जांच कर समाधान पर काम करेंगे। आपकी रिपोर्ट सीधे हमारी टीम (${SUPPORT_EMAIL}) को भेज दी गई है। आवश्यकता पड़ने पर हम आपके ईमेल (${user.email}) पर संपर्क करेंगे।`
+          : `Thank you for reporting this issue. We will investigate and work on a fix. Your report was sent directly to our team at ${SUPPORT_EMAIL}. We will get back to ${user.email} if needed.`;
+      case "query":
+        return isHi
+          ? `हमसे संपर्क करने के लिए धन्यवाद! हमें आपका सवाल मिल गया है और हम जल्द से जल्द आपके ईमेल (${user.email}) पर उत्तर देंगे।`
+          : `Thank you for reaching out! We have received your question and will get back to ${user.email} as soon as possible.`;
+    }
+  };
+
   const mailtoUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
     `[Chukta ${type.toUpperCase()}] ${subject.trim() || "Support"}`,
   )}&body=${encodeURIComponent(
@@ -141,12 +191,10 @@ export function FeedbackSheet({
             </div>
             <div>
               <h3 className="text-lg font-bold text-ink">
-                {isHi ? "प्रतिक्रिया प्राप्त हुई!" : "Feedback Received!"}
+                {getSuccessTitle()}
               </h3>
               <p className="mt-1 text-sm text-muted max-w-sm mx-auto">
-                {isHi
-                  ? `धन्यवाद! आपकी प्रतिक्रिया सीधे हमारी टीम (${SUPPORT_EMAIL}) को भेज दी गई है। आवश्यकता पड़ने पर हम आपके ईमेल (${user.email}) पर संपर्क करेंगे।`
-                  : `Thank you! Your feedback has been sent directly to our team at ${SUPPORT_EMAIL}. We will get back to ${user.email} if needed.`}
+                {getSuccessMessage()}
               </p>
             </div>
             <div className="pt-2">
@@ -273,13 +321,7 @@ export function FeedbackSheet({
                   <PaperPlaneRightIcon size={18} weight="bold" />
                 )}
                 <span>
-                  {sendFeedback.isPending
-                    ? isHi
-                      ? "भेजा जा रहा है..."
-                      : "Submitting..."
-                    : isHi
-                      ? "प्रतिक्रिया भेजें"
-                      : "Send Feedback"}
+                  {sendFeedback.isPending ? getPendingLabel() : getButtonLabel()}
                 </span>
               </button>
             </div>
