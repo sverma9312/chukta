@@ -14,7 +14,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { formatMoney } from "../../shared/money";
-import type { Expense, GroupDetail as Group, Member, Settlement } from "../../shared/types";
+import { isIndividualSplit, type Expense, type GroupDetail as Group, type Member, type Settlement } from "../../shared/types";
 import { Avatar, AvatarStack } from "../components/Avatar";
 import { Segmented, Switch, inputClass } from "../components/controls";
 import { EmptyState, ErrorNote, LoadError, Loading, Sheet } from "../components/feedback";
@@ -428,7 +428,7 @@ function PeopleSheet({ group, open, onClose }: { group: Group; open: boolean; on
         type="button"
         disabled={deleteGroup.isPending}
         onClick={() => {
-          const isIndividual = group.members.length === 2 && (group.type === "other" || group.type === "couple");
+          const isIndividual = isIndividualSplit(group);
           const confirmMsg = isIndividual
             ? t("common.deleteConfirm", { what: group.name })
             : t("group.deleteGroupConfirm", { group: group.name });
@@ -493,7 +493,7 @@ function GroupView({ group }: { group: Group }) {
     );
   };
 
-  const isIndividual = group.members.length === 2 && (group.type === "other" || group.type === "couple");
+  const isIndividual = isIndividualSplit(group);
   const primaryCategory = group.expenses[0]?.category;
 
   const handleDeleteGroup = () => {

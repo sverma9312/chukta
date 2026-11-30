@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { isCurrency } from "../shared/currencies";
 import {
-  GROUP_TYPES,
+  ALL_GROUP_TYPES,
   type Category,
   type Expense,
   type FriendSuggestion,
@@ -242,7 +242,7 @@ groups.get("/groups", async (c) => {
 groups.post("/groups", async (c) => {
   const body = await readJson(c);
   const name = str(body.name, 60);
-  const type = oneOf(body.type, GROUP_TYPES);
+  const type = oneOf(body.type, ALL_GROUP_TYPES);
   const currency = str(body.currency, 3);
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");
   const startDate = body.startDate ? str(body.startDate, 10) : null;
@@ -355,7 +355,7 @@ groups.patch("/groups/:id", async (c) => {
     }
   }
 
-  const type = body.type === undefined ? g.type : oneOf(body.type, GROUP_TYPES);
+  const type = body.type === undefined ? g.type : oneOf(body.type, ALL_GROUP_TYPES);
   const currency = body.currency === undefined ? g.currency : str(body.currency, 3);
   if (!isCurrency(currency)) throw new ApiError(400, "invalid_input");
   const simplify = body.simplify === undefined ? g.simplify : body.simplify === true ? 1 : 0;

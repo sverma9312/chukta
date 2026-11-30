@@ -2,7 +2,7 @@ import { CheckCircleIcon, EyeIcon, EyeSlashIcon, PlusIcon } from "@phosphor-icon
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { isGroupSettled } from "../../shared/types";
+import { isGroupSettled, isIndividualSplit } from "../../shared/types";
 import { EmptyState, LoadError, Loading } from "../components/feedback";
 import { GroupRow } from "../components/GroupRow";
 import { Card, Screen } from "../components/Screen";
@@ -14,7 +14,8 @@ export function Groups() {
   const groups = useGroups();
   const [showSettled, setShowSettled] = useState(false);
 
-  const allGroups = groups.data ?? [];
+  // Groups tab displays only actual groups; friends are managed on Home tab
+  const allGroups = (groups.data ?? []).filter((g) => !isIndividualSplit(g));
   const hasGroups = allGroups.length > 0;
   const settledGroups = allGroups.filter(isGroupSettled);
   const activeGroups = allGroups.filter((g) => !isGroupSettled(g));

@@ -10,6 +10,7 @@ import {
   ReceiptIcon,
   ShoppingBagIcon,
   ShoppingCartIcon,
+  UserIcon,
   UsersThreeIcon,
   type Icon,
 } from "@phosphor-icons/react";
@@ -21,6 +22,7 @@ export const GROUP_ICONS: Record<GroupType, Icon> = {
   home: HouseIcon,
   couple: HeartIcon,
   other: UsersThreeIcon,
+  individual: UserIcon,
 };
 
 const GROUP_TONES: Record<GroupType, string> = {
@@ -28,6 +30,7 @@ const GROUP_TONES: Record<GroupType, string> = {
   home: "bg-saffron-100 text-saffron-700",
   couple: "bg-owe-50 text-owe-600",
   other: "bg-owed-50 text-owed-700",
+  individual: "bg-owed-50 text-owed-700",
 };
 
 export const CATEGORY_ICONS: Record<Category, Icon> = {

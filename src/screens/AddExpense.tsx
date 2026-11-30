@@ -725,7 +725,7 @@ export function NewExpenseRedirect() {
 
       const { id: groupId } = await createGroup.mutateAsync({
         name: groupName,
-        type: "other",
+        type: "individual",
         currency,
       });
 

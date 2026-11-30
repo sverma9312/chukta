@@ -1,7 +1,8 @@
 /** Shapes exchanged between the API (worker/) and the app (src/). */
 
 export const GROUP_TYPES = ["trip", "home", "couple", "other"] as const;
-export type GroupType = (typeof GROUP_TYPES)[number];
+export const ALL_GROUP_TYPES = ["trip", "home", "couple", "other", "individual"] as const;
+export type GroupType = (typeof ALL_GROUP_TYPES)[number];
 
 export const CATEGORIES = [
   "general",
@@ -112,6 +113,12 @@ export interface GroupSummary {
 
 export function isGroupSettled(group: GroupSummary): boolean {
   return (group.settlementCount ?? 0) > 0 && Object.values(group.mine).every((v) => v === 0);
+}
+
+export function isIndividualSplit(group: GroupSummary | GroupDetail): boolean {
+  if (group.type === "individual") return true;
+  const count = "memberCount" in group ? group.memberCount : group.members?.length ?? 1;
+  return (group.type === "other" || group.type === "couple") && count <= 2;
 }
 
 export interface GroupDetail {
