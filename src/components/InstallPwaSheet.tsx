@@ -6,7 +6,7 @@ import {
   ExportIcon,
   DotsThreeVerticalIcon,
   DownloadSimpleIcon,
-  LightningIcon,
+  InfoIcon,
   CheckCircleIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -58,7 +58,7 @@ export function InstallPwaSheet({ open, onClose }: { open: boolean; onClose: () 
           {/* Highlights */}
           <div className="rounded-2xl border border-brand-200 bg-brand-50/60 p-3.5 space-y-2 dark:border-brand-900/50 dark:bg-brand-950/40">
             <div className="flex items-center gap-2 font-bold text-brand-900 dark:text-brand-200 text-sm">
-              <LightningIcon size={18} weight="fill" className="text-saffron-700 dark:text-saffron-400" />
+              <InfoIcon size={18} weight="duotone" className="shrink-0 text-brand-700 dark:text-brand-300" />
               <span>{isHi ? "PWA ऐप के रूप में क्यों इस्तेमाल करें?" : "Why install Chukta as an App?"}</span>
             </div>
             <ul className="space-y-1.5 text-xs text-ink/80 dark:text-white/80">
