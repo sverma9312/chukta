@@ -14,7 +14,7 @@ import type { FeedbackType, User } from "../../shared/types";
 import { useSendFeedback } from "../lib/queries";
 import { Sheet } from "./feedback";
 
-const SUPPORT_EMAIL = "contact@nextai-apps.com";
+const SUPPORT_EMAIL = "hello@chukta.nextai-apps.com";
 
 export function FeedbackSheet({
   open,
@@ -325,6 +325,32 @@ export function FeedbackSheet({
                 </span>
               </button>
             </div>
+
+            {/* Direct Email Alternate Option */}
+            <p className="text-center text-xs text-muted pt-1">
+              {isHi ? (
+                <>
+                  या सीधे हमें{" "}
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="font-bold text-brand-800 hover:underline dark:text-brand-300"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>{" "}
+                  पर ईमेल भेजें
+                </>
+              ) : (
+                <>
+                  Or send directly to us at{" "}
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="font-bold text-brand-800 hover:underline dark:text-brand-300"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                </>
+              )}
+            </p>
           </form>
         )}
       </div>

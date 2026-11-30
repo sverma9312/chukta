@@ -289,7 +289,7 @@ export async function sendDigests(env: Bindings): Promise<void> {
   }
 }
 
-export const SUPPORT_EMAIL = "contact@nextai-apps.com";
+export const SUPPORT_EMAIL = "hello@chukta.nextai-apps.com";
 
 export async function sendFeedbackEmail(
   env: Bindings,

@@ -124,16 +124,16 @@ export function PrivacyPolicySheet({ open, onClose }: { open: boolean; onClose: 
             {isHi ? (
               <>
                 किसी भी सवाल या सहायता के लिए आप हमें{" "}
-                <a href="mailto:contact@nextai-apps.com" className="font-bold text-brand-800 hover:underline dark:text-brand-300">
-                  contact@nextai-apps.com
+                <a href="mailto:hello@chukta.nextai-apps.com" className="font-bold text-brand-800 hover:underline dark:text-brand-300">
+                  hello@chukta.nextai-apps.com
                 </a>{" "}
                 पर लिख सकते हैं।
               </>
             ) : (
               <>
                 For questions regarding privacy, contact us at{" "}
-                <a href="mailto:contact@nextai-apps.com" className="font-bold text-brand-800 hover:underline dark:text-brand-300">
-                  contact@nextai-apps.com
+                <a href="mailto:hello@chukta.nextai-apps.com" className="font-bold text-brand-800 hover:underline dark:text-brand-300">
+                  hello@chukta.nextai-apps.com
                 </a>
                 .
               </>
