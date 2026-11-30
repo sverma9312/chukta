@@ -153,11 +153,16 @@ export async function hydrateQueryCache(client: QueryClient): Promise<void> {
 export function initOfflineSupport(client: QueryClient): void {
   // 1. Register Service Worker in production/PWA mode
   if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
+    const reg = () => {
+      navigator.serviceWorker.register("/sw.js").then((r) => r.update()).catch((err) => {
         console.warn("ServiceWorker registration failed", err);
       });
-    });
+    };
+    if (document.readyState === "complete") {
+      reg();
+    } else {
+      window.addEventListener("load", reg);
+    }
   }
 
   // 2. Hydrate TanStack Query from IndexedDB cache

@@ -1,10 +1,10 @@
 // Chukta Service Worker for Offline-First PWA support
-const CACHE_NAME = "chukta-shell-v1";
+const CACHE_NAME = "chukta-shell-v2";
 
 // Essential app shell assets to precache immediately on install
+// Note: We use "/" because Cloudflare redirects /index.html with 307 to "/"
 const PRECACHE_ASSETS = [
   "/",
-  "/index.html",
   "/manifest.webmanifest",
   "/favicon.svg",
   "/icon-180.png",
@@ -12,12 +12,23 @@ const PRECACHE_ASSETS = [
   "/icon-512.png",
 ];
 
-// Install: precache app shell and activate immediately
+// Install: precache app shell safely (individual try/catch so redirect or missing icon never breaks install)
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then(async (cache) => {
+        for (const url of PRECACHE_ASSETS) {
+          try {
+            const res = await fetch(url);
+            if (res.ok) {
+              await cache.put(url, res);
+            }
+          } catch (e) {
+            console.warn("Failed to precache asset:", url, e);
+          }
+        }
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -37,7 +48,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests (POST, PUT, DELETE are handled by the app's outbox)
+  // Skip non-GET requests (POST, PUT, DELETE are handled by the app's IndexedDB outbox)
   if (request.method !== "GET") return;
 
   // 1. API requests: network-only (app handles offline fallbacks via IndexedDB)
@@ -45,22 +56,33 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Navigation requests (SPA routes like /groups, /activity, /account, /login):
-  // Network-first with cache fallback to /index.html so offline navigation works seamlessly
+  // 2. Navigation requests (SPA routes like /groups, /expense/new, /activity, /account, /login):
+  // Network-first with cache fallback to "/" so offline navigation works seamlessly on any route!
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match("/index.html").then((cached) => {
+      fetch(request)
+        .then((response) => {
+          // Cache successful navigation responses so "/" is always warm
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("/", clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = (await caches.match("/")) || (await caches.match("/index.html"));
           if (cached) return cached;
-          return caches.match("/");
-        });
-      }),
+          return new Response(
+            `<!doctype html><html><head><meta charset="utf-8"><title>Chukta Offline</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#f6f5f1;color:#16152b"><h2>Chukta Offline</h2><p>Please connect to the internet once to load the app.</p><button onclick="location.reload()" style="padding:10px 20px;border-radius:20px;background:#3e3db3;color:#fff;border:none;font-weight:bold;cursor:pointer">Reload</button></body></html>`,
+            { headers: { "Content-Type": "text/html" } },
+          );
+        }),
     );
     return;
   }
 
   // 3. Static assets (/assets/*, fonts, images, icons):
-  // Cache-first because Vite content-hashes immutable bundles
+  // Cache-first strategy: if cached return, else fetch and store in cache
   if (
     url.pathname.startsWith("/assets/") ||
     url.pathname.endsWith(".woff2") ||
@@ -84,7 +106,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Default: Stale-while-revalidate for everything else
+  // 4. Stale-while-revalidate for everything else
   event.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)
