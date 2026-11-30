@@ -323,6 +323,16 @@ const hi: Messages = {
     switchToDark: "डार्क मोड चालू करें",
     switchToLight: "लाइट मोड चालू करें",
   },
+  offline: {
+    banner: "ऑफ़लाइन मोड",
+    cachedNotice: "कैश किया हुआ डेटा देख रहे हैं",
+    pendingNotice_one: "{{count}} बदलाव फ़ोन में सेव है",
+    pendingNotice_other: "{{count}} बदलाव फ़ोन में सेव हैं",
+    autoSync: "ऑनलाइन आते ही सिंक होगा",
+    syncing: "बदलाव सिंक हो रहे हैं...",
+    synced: "सभी बदलाव सिंक हो गए",
+    savedOffline: "ऑफ़लाइन सेव किया",
+  },
 };
 
 export default hi;

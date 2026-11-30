@@ -3,9 +3,11 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { LoadError, Loading } from "./components/feedback";
+import { OfflineBanner } from "./components/OfflineBanner";
 import { hasSavedLanguage, setLanguage } from "./i18n";
 import "./index.css";
 import { queryClient } from "./lib/api";
+import { initOfflineSupport } from "./lib/offlineSync";
 import { useMe } from "./lib/queries";
 import { Account } from "./screens/Account";
 import { Activity } from "./screens/Activity";
@@ -17,6 +19,9 @@ import { Join } from "./screens/Join";
 import { Login } from "./screens/Login";
 import { NewGroup } from "./screens/NewGroup";
 import { SettleUp } from "./screens/SettleUp";
+
+// Initialize offline PWA support and IndexedDB cache hydration
+initOfflineSupport(queryClient);
 
 /** Everything inside needs a signed-in user; others are sent to sign in and back. */
 function RequireAuth() {
@@ -42,6 +47,7 @@ function RequireAuth() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <OfflineBanner />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />

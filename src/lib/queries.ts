@@ -13,6 +13,12 @@ import type {
   User,
 } from "../../shared/types";
 import { ApiError, api, queryClient } from "./api";
+import {
+  deleteOfflineExpense,
+  deleteOfflineSettlement,
+  saveOfflineExpense,
+  saveOfflineSettlement,
+} from "./offlineSync";
 
 export function useConfig() {
   return useQuery({ queryKey: ["config"], queryFn: () => api<AppConfig>("GET", "/config"), staleTime: Infinity });
@@ -24,7 +30,13 @@ export function useMe() {
     queryKey: ["me"],
     queryFn: () =>
       api<User>("GET", "/me").catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) return null;
+        if (err instanceof ApiError) {
+          if (err.status === 401) return null;
+          if (err.status === 0) {
+            const cached = queryClient.getQueryData<User>(["me"]);
+            if (cached) return cached;
+          }
+        }
         throw err;
       }),
     staleTime: 5 * 60_000,
@@ -65,19 +77,46 @@ export function useUpdateMe() {
 }
 
 export function useGroups() {
-  return useQuery({ queryKey: ["groups"], queryFn: () => api<GroupSummary[]>("GET", "/groups") });
+  return useQuery({
+    queryKey: ["groups"],
+    queryFn: () =>
+      api<GroupSummary[]>("GET", "/groups").catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = queryClient.getQueryData<GroupSummary[]>(["groups"]);
+          if (cached) return cached;
+        }
+        throw err;
+      }),
+  });
 }
 
 export function useGroup(id: string | undefined) {
   return useQuery({
     queryKey: ["group", id],
-    queryFn: () => api<GroupDetail>("GET", `/groups/${id}`),
+    queryFn: () =>
+      api<GroupDetail>("GET", `/groups/${id}`).catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = queryClient.getQueryData<GroupDetail>(["group", id]);
+          if (cached) return cached;
+        }
+        throw err;
+      }),
     enabled: id !== undefined,
   });
 }
 
 export function useActivity() {
-  return useQuery({ queryKey: ["activity"], queryFn: () => api<ActivityItem[]>("GET", "/activity") });
+  return useQuery({
+    queryKey: ["activity"],
+    queryFn: () =>
+      api<ActivityItem[]>("GET", "/activity").catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = queryClient.getQueryData<ActivityItem[]>(["activity"]);
+          if (cached) return cached;
+        }
+        throw err;
+      }),
+  });
 }
 
 export function useInvite(token: string) {
@@ -85,7 +124,17 @@ export function useInvite(token: string) {
 }
 
 export function useFriends() {
-  return useQuery({ queryKey: ["friends"], queryFn: () => api<FriendSuggestion[]>("GET", "/friends") });
+  return useQuery({
+    queryKey: ["friends"],
+    queryFn: () =>
+      api<FriendSuggestion[]>("GET", "/friends").catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 0) {
+          const cached = queryClient.getQueryData<FriendSuggestion[]>(["friends"]);
+          if (cached) return cached;
+        }
+        throw err;
+      }),
+  });
 }
 
 /** Anything that changes a group also changes the lists and the feed. */
@@ -174,30 +223,95 @@ export function useJoinGroup(token: string) {
 /** Create an expense, or replace one when `expenseId` is given. */
 export function useSaveExpense(groupId: string, expenseId?: string) {
   return useMutation({
-    mutationFn: (e: ExpenseInput) =>
-      expenseId ? api("PUT", `/expenses/${expenseId}`, e) : api("POST", `/groups/${groupId}/expenses`, e),
-    onSuccess: () => refresh(groupId),
+    mutationFn: async (e: ExpenseInput) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return saveOfflineExpense(queryClient, groupId, e, expenseId);
+      }
+      try {
+        return await (expenseId
+          ? api<{ id?: string }>("PUT", `/expenses/${expenseId}`, e)
+          : api<{ id: string }>("POST", `/groups/${groupId}/expenses`, e));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          return saveOfflineExpense(queryClient, groupId, e, expenseId);
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        return refresh(groupId);
+      }
+    },
   });
 }
 
 export function useDeleteExpense(groupId: string) {
   return useMutation({
-    mutationFn: (expenseId: string) => api("DELETE", `/expenses/${expenseId}`),
-    onSuccess: () => refresh(groupId),
+    mutationFn: async (expenseId: string) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return deleteOfflineExpense(queryClient, groupId, expenseId);
+      }
+      try {
+        return await api("DELETE", `/expenses/${expenseId}`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          return deleteOfflineExpense(queryClient, groupId, expenseId);
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        return refresh(groupId);
+      }
+    },
   });
 }
 
 export function useAddSettlement(groupId: string) {
   return useMutation({
-    mutationFn: (s: SettlementInput) => api("POST", `/groups/${groupId}/settlements`, s),
-    onSuccess: () => refresh(groupId),
+    mutationFn: async (s: SettlementInput) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return saveOfflineSettlement(queryClient, groupId, s);
+      }
+      try {
+        return await api<{ id: string }>("POST", `/groups/${groupId}/settlements`, s);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          return saveOfflineSettlement(queryClient, groupId, s);
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        return refresh(groupId);
+      }
+    },
   });
 }
 
 export function useDeleteSettlement(groupId: string) {
   return useMutation({
-    mutationFn: (settlementId: string) => api("DELETE", `/settlements/${settlementId}`),
-    onSuccess: () => refresh(groupId),
+    mutationFn: async (settlementId: string) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return deleteOfflineSettlement(queryClient, groupId, settlementId);
+      }
+      try {
+        return await api("DELETE", `/settlements/${settlementId}`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 0) {
+          return deleteOfflineSettlement(queryClient, groupId, settlementId);
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        return refresh(groupId);
+      }
+    },
   });
 }
 

@@ -73,13 +73,22 @@ function ExpenseRow({ e, group }: { e: Expense; group: Group }) {
           amount: money(e.amount, e.currency),
         });
 
+  const isOffline = e.id.startsWith("offline_");
+
   return (
     <li>
       <Link to={`/groups/${group.id}/expenses/${e.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-canvas/60">
         <DateStack iso={e.date} />
         <CategoryIcon category={e.category} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{e.description}</span>
+          <span className="flex items-center gap-2 truncate font-semibold">
+            <span className="truncate">{e.description}</span>
+            {isOffline && (
+              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                ⏳ {t("offline.savedOffline")}
+              </span>
+            )}
+          </span>
           <span className="block truncate text-sm text-muted">{payerText}</span>
         </span>
         <span className="text-right">
@@ -104,6 +113,8 @@ function PaymentRow({ p, group }: { p: Settlement; group: Group }) {
   const name = useMemberName(group);
   const money = useMoney();
   const remove = useDeleteSettlement(group.id);
+  const isOffline = p.id.startsWith("offline_");
+
   return (
     <li className="flex items-center gap-3 py-2 pl-4 pr-2">
       <DateStack iso={p.date} />
@@ -114,7 +125,14 @@ function PaymentRow({ p, group }: { p: Settlement; group: Group }) {
         <ArrowsLeftRightIcon size={20} weight="bold" />
       </span>
       <span className="min-w-0 flex-1 text-sm text-muted">
-        {t("group.paymentRow", { from: name(p.from), to: name(p.to) })}
+        <span className="flex items-center gap-2">
+          <span>{t("group.paymentRow", { from: name(p.from), to: name(p.to) })}</span>
+          {isOffline && (
+            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+              ⏳ {t("offline.savedOffline")}
+            </span>
+          )}
+        </span>
         {p.note && <span className="block truncate text-xs">{p.note}</span>}
       </span>
       <Money minor={p.amount} currency={p.currency} className="text-sm font-semibold text-muted" />

@@ -322,6 +322,16 @@ const en = {
     switchToDark: "Switch to dark mode",
     switchToLight: "Switch to light mode",
   },
+  offline: {
+    banner: "Offline Mode",
+    cachedNotice: "Viewing cached data",
+    pendingNotice_one: "{{count}} change saved locally",
+    pendingNotice_other: "{{count}} changes saved locally",
+    autoSync: "will sync automatically",
+    syncing: "Syncing changes...",
+    synced: "All changes synced",
+    savedOffline: "Saved offline",
+  },
 };
 
 export default en;
