@@ -599,6 +599,11 @@ function GroupView({ group }: { group: Group }) {
             ) : (
               <div className="flex min-w-0 items-center gap-2">
                 <h1 className="truncate text-2xl font-extrabold tracking-tight">{group.name}</h1>
+                {group.id.startsWith("offline_") && (
+                  <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+                    ⏳ {t("offline.savedOffline")}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => {

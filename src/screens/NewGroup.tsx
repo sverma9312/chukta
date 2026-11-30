@@ -24,7 +24,7 @@ export function NewGroup() {
   const [endDate, setEndDate] = useState("");
 
   const existingActive = (groupsQuery.data ?? [])
-    .filter((g) => !isGroupSettled(g))
+    .filter((g) => !isGroupSettled(g) && !g.id.startsWith("offline_"))
     .find((g) => g.name.trim().toLowerCase() === name.trim().toLowerCase());
 
   const submit = (e: FormEvent) => {

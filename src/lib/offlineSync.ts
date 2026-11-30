@@ -43,6 +43,11 @@ let isSyncing = false;
 let pendingCount = 0;
 let globalOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
 
+export function isAppOnline(): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+  return globalOnline;
+}
+
 onNetworkError(() => {
   if (globalOnline) {
     globalOnline = false;

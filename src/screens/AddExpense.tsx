@@ -34,7 +34,7 @@ import { Money } from "../components/Money";
 import { Card, PrimaryButton, Screen } from "../components/Screen";
 import { ApiError, api, queryClient } from "../lib/api";
 import { cn, todayIso } from "../lib/format";
-import { saveOfflineMember } from "../lib/offlineSync";
+import { isAppOnline, saveOfflineMember } from "../lib/offlineSync";
 import { useCreateGroup, useDeleteExpense, useFriends, useGroups, useSaveExpense, useUser } from "../lib/queries";
 import { GroupLoader, useMemberName } from "./GroupDetail";
 
@@ -731,7 +731,7 @@ export function NewExpenseRedirect() {
 
       // Add each friend to the group
       for (const friend of validFriends) {
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (groupId.startsWith("offline_") || !isAppOnline()) {
           await saveOfflineMember(queryClient, groupId, friend.name, friend.email);
         } else {
           try {

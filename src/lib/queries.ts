@@ -17,6 +17,7 @@ import { getCachedQuery } from "./offlineDb";
 import {
   deleteOfflineExpense,
   deleteOfflineSettlement,
+  isAppOnline,
   saveOfflineExpense,
   saveOfflineGroup,
   saveOfflineSettlement,
@@ -107,6 +108,13 @@ export function useGroup(id: string | undefined) {
   return useQuery({
     queryKey: ["group", id],
     queryFn: async () => {
+      if (id?.startsWith("offline_")) {
+        const cached = queryClient.getQueryData<GroupDetail>(["group", id]);
+        if (cached) return cached;
+        const idb = await getCachedQuery<GroupDetail>(`group:${id}`);
+        if (idb) return idb;
+        throw new ApiError(404, "not_found");
+      }
       try {
         return await api<GroupDetail>("GET", `/groups/${id}`);
       } catch (err: unknown) {
@@ -180,7 +188,7 @@ function refresh(groupId?: string) {
 export function useCreateGroup() {
   return useMutation({
     mutationFn: async (g: { name: string; type: GroupType; currency: string; startDate?: string | null; endDate?: string | null }) => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (!isAppOnline()) {
         return saveOfflineGroup(queryClient, g);
       }
       try {
@@ -193,8 +201,8 @@ export function useCreateGroup() {
       }
     },
     onSuccess: (data) => {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        return refresh(data?.id);
+      if (isAppOnline() && data?.id && !data.id.startsWith("offline_")) {
+        void refresh(data.id);
       }
     },
   });
@@ -269,7 +277,7 @@ export function useJoinGroup(token: string) {
 export function useSaveExpense(groupId: string, expenseId?: string) {
   return useMutation({
     mutationFn: async (e: ExpenseInput) => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (groupId.startsWith("offline_") || !isAppOnline()) {
         return saveOfflineExpense(queryClient, groupId, e, expenseId);
       }
       try {
@@ -284,8 +292,8 @@ export function useSaveExpense(groupId: string, expenseId?: string) {
       }
     },
     onSuccess: () => {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        return refresh(groupId);
+      if (isAppOnline() && !groupId.startsWith("offline_")) {
+        void refresh(groupId);
       }
     },
   });
@@ -294,7 +302,7 @@ export function useSaveExpense(groupId: string, expenseId?: string) {
 export function useDeleteExpense(groupId: string) {
   return useMutation({
     mutationFn: async (expenseId: string) => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (groupId.startsWith("offline_") || !isAppOnline()) {
         return deleteOfflineExpense(queryClient, groupId, expenseId);
       }
       try {
@@ -307,8 +315,8 @@ export function useDeleteExpense(groupId: string) {
       }
     },
     onSuccess: () => {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        return refresh(groupId);
+      if (isAppOnline() && !groupId.startsWith("offline_")) {
+        void refresh(groupId);
       }
     },
   });
@@ -317,7 +325,7 @@ export function useDeleteExpense(groupId: string) {
 export function useAddSettlement(groupId: string) {
   return useMutation({
     mutationFn: async (s: SettlementInput) => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (groupId.startsWith("offline_") || !isAppOnline()) {
         return saveOfflineSettlement(queryClient, groupId, s);
       }
       try {
@@ -330,8 +338,8 @@ export function useAddSettlement(groupId: string) {
       }
     },
     onSuccess: () => {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        return refresh(groupId);
+      if (isAppOnline() && !groupId.startsWith("offline_")) {
+        void refresh(groupId);
       }
     },
   });
@@ -340,7 +348,7 @@ export function useAddSettlement(groupId: string) {
 export function useDeleteSettlement(groupId: string) {
   return useMutation({
     mutationFn: async (settlementId: string) => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (groupId.startsWith("offline_") || !isAppOnline()) {
         return deleteOfflineSettlement(queryClient, groupId, settlementId);
       }
       try {
@@ -353,8 +361,8 @@ export function useDeleteSettlement(groupId: string) {
       }
     },
     onSuccess: () => {
-      if (typeof navigator !== "undefined" && navigator.onLine) {
-        return refresh(groupId);
+      if (isAppOnline() && !groupId.startsWith("offline_")) {
+        void refresh(groupId);
       }
     },
   });

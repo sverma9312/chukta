@@ -18,7 +18,14 @@ export function GroupRow({ group }: { group: GroupSummary }) {
     <Link to={`/groups/${group.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-canvas/60">
       <GroupIcon type={group.type} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{group.name}</span>
+        <span className="flex items-center gap-2 truncate font-bold">
+          <span className="truncate">{group.name}</span>
+          {group.id.startsWith("offline_") && (
+            <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+              ⏳ {t("offline.savedOffline")}
+            </span>
+          )}
+        </span>
         <span className="block text-sm text-muted">
           {t("common.members", { count: group.memberCount })}
           {dateRange && <span> · {dateRange}</span>}
