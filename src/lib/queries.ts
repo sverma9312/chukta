@@ -14,30 +14,8 @@ import type {
 } from "../../shared/types";
 import { ApiError, api, queryClient } from "./api";
 
-const CONFIG_CACHE_KEY = "chukta_config_cache";
-
-function getCachedConfig(): AppConfig | undefined {
-  if (typeof window === "undefined") return undefined;
-  try {
-    const raw = localStorage.getItem(CONFIG_CACHE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return undefined;
-}
-
 export function useConfig() {
-  return useQuery({
-    queryKey: ["config"],
-    queryFn: async () => {
-      const res = await api<AppConfig>("GET", "/config");
-      try {
-        localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(res));
-      } catch {}
-      return res;
-    },
-    initialData: getCachedConfig,
-    staleTime: Infinity,
-  });
+  return useQuery({ queryKey: ["config"], queryFn: () => api<AppConfig>("GET", "/config"), staleTime: Infinity });
 }
 
 /** The signed-in user, or null when signed out. */
